@@ -26,7 +26,7 @@ export const RULES = Object.freeze({
   beatEveryMs: 1_000,        // every second when the budget allows it
   txCostLamports: 6_000n,    // base fee plus a small priority fee, per transaction
   reserveLamports: 30_000_000n, // 0.03 SOL always kept for fees
-  startLamports: 5n * LAMPORTS, // the engine trades once it holds 5 SOL; below that it only accumulates
+  startLamports: LAMPORTS / 2n, // the engine trades once it holds 0.5 SOL; below that it only accumulates
   recycleMin: 20_000_000n,   // creator fee owed back to the engine is sent in steps of at least 0.02 SOL
 });
 

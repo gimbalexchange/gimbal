@@ -61,7 +61,7 @@ export function metadataSymbol(data) {
   return b.subarray(o, o + symLen).toString('utf8').replace(/\0/g, '').trim();
 }
 
-export function createLaunchPage({ config = {}, storage, log = console.log, connection, fetchImpl, now = Date.now, env = process.env, wallet: injectedWallet, prepare, launch, host } = {}) {
+export function createLaunchPage({ config = {}, storage, log = console.log, connection, fetchImpl, now = Date.now, env = process.env, wallet: injectedWallet, prepare, launch, host, engineWallet } = {}) {
   if (!storage) throw new Error('launch page needs storage');
   const store = makeStore(storage);
   const fetch = fetchImpl || globalThis.fetch;
@@ -75,7 +75,7 @@ export function createLaunchPage({ config = {}, storage, log = console.log, conn
   function getAdmin() {
     if (admin) return admin;
     const wallet = injectedWallet || loadWallet(config.devPrivateKey || env.DEV_PRIVATE_KEY);   // never logged
-    admin = makeAdmin({ store, creds, wallet, conn: getConn(), bases: bases(), fetch, now, ...(prepare ? { prepare } : {}), ...(launch ? { launch } : {}), ...(host ? { host } : {}) });
+    admin = makeAdmin({ store, creds, wallet, conn: getConn(), bases: bases(), fetch, now, ...(prepare ? { prepare } : {}), ...(launch ? { launch } : {}), ...(host ? { host } : {}), engineWallet });
     return admin;
   }
 

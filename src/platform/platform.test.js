@@ -87,23 +87,23 @@ function rig({ store, feeBal, claims = [] }) {
   return { chain, venue, fee, ops, engine, flow, claimCalls: () => claimCalls };
 }
 
-test('the engine only accumulates below 5 SOL, then starts trading', async () => {
-  const r = rig({ store: createMemoryStore(), feeBal: KEEP, claims: [3n * SOL, 2n * SOL] });
+test('the engine only accumulates below 0.5 SOL, then starts trading', async () => {
+  const r = rig({ store: createMemoryStore(), feeBal: KEEP, claims: [3n * SOL / 10n, 2n * SOL / 10n] });
   await r.engine.tick();                                      // first look
   const p1 = await r.flow.pass();
-  assert.equal(p1.sent, 3n * SOL);
-  assert.equal(r.chain.bal, 3n * SOL);
+  assert.equal(p1.sent, 3n * SOL / 10n);
+  assert.equal(r.chain.bal, 3n * SOL / 10n);
   const w = await r.engine.tick();
-  assert.equal(w.waiting, true, 'below 5 SOL it waits');
+  assert.equal(w.waiting, true, 'below 0.5 SOL it waits');
   assert.equal(r.chain.sent.length, 0, 'nothing traded');
   const s1 = await r.engine.status();
-  assert.equal(s1.burnTank, 600_000_000n, 'the refill is still split while it waits');
+  assert.equal(s1.burnTank, 60_000_000n, 'the refill is still split while it waits');
   assert.equal(s1.started, false);
 
   await r.flow.pass();
-  assert.equal(r.chain.bal, 5n * SOL);
+  assert.equal(r.chain.bal, 5n * SOL / 10n);
   const go = await r.engine.tick();
-  assert.equal(go.did, 'burn', 'at 5 SOL it starts, the burn tank fires first');
+  assert.equal(go.did, 'burn', 'at 0.5 SOL it starts, the burn tank fires first');
   const s2 = await r.engine.status();
   assert.equal(s2.started, true);
   assert.ok(s2.moves.some((m) => m.kind === 'start'));
@@ -196,7 +196,7 @@ test('a move that was sent but not confirmed when the app stopped is counted on 
 
 test('refill split: 20% burn, 30% liquidity, 50% float', () => {
   assert.deepEqual(splitRefill(10n * SOL), { burn: 2n * SOL, liquidity: 3n * SOL, float: 5n * SOL });
-  assert.equal(RULES.startLamports, 5n * SOL);
+  assert.equal(RULES.startLamports, SOL / 2n);
   assert.equal(FEE_RULES.capLamports, 15n * SOL);
   assert.equal(FEE_RULES.keepUsd, 300);
 });

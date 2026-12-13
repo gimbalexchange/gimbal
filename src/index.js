@@ -17,7 +17,7 @@ async function main() {
   const platform = await createPlatform({ log });
   setPlatform(platform);
   // Listens immediately; config dependent routes and page sections appear once boot completes.
-  const launchPage = createLaunchPage({ config: { devPrivateKey: config.devPrivateKey, solanaRpcUrl: config.rpcUrls[0], siteUrl: 'https://gimbal.exchange' }, storage: launchStorage(), log: (l) => log.info(String(l)) });
+  const launchPage = createLaunchPage({ config: { devPrivateKey: config.devPrivateKey, solanaRpcUrl: config.rpcUrls[0], siteUrl: 'https://gimbal.exchange' }, storage: launchStorage(), engineWallet: platform.engineWallet, log: (l) => log.info(String(l)) });
   createServer({ platform, launchPage }).listen(config.port, () => log.info(`Gimbal on :${config.port}`));
   platform.start();
   await launchPage.init();

@@ -17,7 +17,7 @@ export const newCreds = () => ({ path: rand(9), pass: rand(12) });
 const DRY_RUN_GOOD_FOR = 15 * 60 * 1000;
 export const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
-export function makeAdmin({ store, creds, wallet, conn, bases, fetch = globalThis.fetch, now = Date.now, prepare = realPrepare, launch = realLaunch, host, fees = null }) {
+export function makeAdmin({ store, creds, wallet, conn, bases, fetch = globalThis.fetch, now = Date.now, prepare = realPrepare, launch = realLaunch, host, fees = null, engineWallet = null }) {
   let busy = false;
   const fails = { n: 0, until: 0 };
 
@@ -83,6 +83,18 @@ export function makeAdmin({ store, creds, wallet, conn, bases, fetch = globalThi
         const F = fees || (await import('./fees.js'));
         const r = await F.claimFees({ conn, wallet, mint: new PublicKey(mint), say });
         say('Claimed ' + sol(r.lamports) + ' into the dev wallet in ' + r.sigs.length + ' transaction' + (r.sigs.length === 1 ? '' : 's') + '.');
+        break;
+      }
+      case 'fund-engine': {
+        // the owner's own transfer: the amount he typed, from the dev wallet to the engine wallet
+        if (!engineWallet) throw new Error('the engine wallet is not ready');
+        const amount = Number(body.amount);
+        if (!Number.isFinite(amount) || amount <= 0) throw new Error('type the SOL amount to send');
+        const lamports = BigInt(Math.round(amount * 1e9));
+        const { SystemProgram } = await import('@solana/web3.js');
+        const { sendLegacy } = await import('./sol.js');
+        const sig = await sendLegacy(conn, [SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: engineWallet, lamports })], wallet, 'fund engine');
+        say('Sent ' + sol(lamports) + ' to the engine wallet ' + engineWallet.toBase58() + ': https://solscan.io/tx/' + sig);
         break;
       }
       case 'verify': {
