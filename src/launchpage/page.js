@@ -21,6 +21,7 @@ button.red{background:#E5202B;border-color:#E5202B;color:#fff}button:disabled{op
 <div class="row2" style="margin-top:16px"><div><label>Type LAUNCH to launch</label><input id="confirm" autocomplete="off"></div><button data-a="launch" class="red" id="go">Launch</button></div></div>
 <div class="card"><label>Fees</label><div class="btns" style="margin-top:0"><button data-a="fees" id="fchk">Check fees</button></div>
 <div class="row2" style="margin-top:16px"><div><label>Type CLAIM to claim all fees into the dev wallet</label><input id="cconfirm" autocomplete="off"></div><button data-a="claim" class="red" id="cgo">Claim</button></div></div>
+<div class="card"><label>Program</label><div class="btns" style="margin-top:0"><button data-a="verify">Verify program</button></div></div>
 <div class="card"><label>What happened</label><pre id="log"></pre></div>
 </div></div>
 <script>

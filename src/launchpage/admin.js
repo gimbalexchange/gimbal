@@ -85,6 +85,15 @@ export function makeAdmin({ store, creds, wallet, conn, bases, fetch = globalThi
         say('Claimed ' + sol(r.lamports) + ' into the dev wallet in ' + r.sigs.length + ' transaction' + (r.sigs.length === 1 ? '' : 's') + '.');
         break;
       }
+      case 'verify': {
+        // the dev wallet is the program's upgrade authority
+        const { runtime } = await import('../bootstrap.js');
+        if (!runtime.programId) throw new Error('the program is not deployed yet');
+        const { verifyProgram } = await import('../verify.js');
+        await verifyProgram({ authority: wallet, programId: runtime.programId, say });
+        say('Submitted for verification. Solscan shows it as verified once the rebuild matches.');
+        break;
+      }
       default: throw new Error('unknown action');
     }
     return lines;
