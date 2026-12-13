@@ -65,3 +65,25 @@ export function wsConnection() {
 export function rpcUrls() {
   return conns.map((c) => c.url);
 }
+
+// Sends a transaction a wallet signed. A node that is a few slots behind answers
+// "Blockhash not found" in its preflight even though the blockhash is valid, so that
+// answer moves on to the next node; if every node says it, the transaction is broadcast
+// to all of them without preflight and the cluster decides.
+export async function sendSigned(raw) {
+  let lastErr;
+  for (const i of order()) {
+    try {
+      return await conns[i].conn.sendRawTransaction(raw, { skipPreflight: false, maxRetries: 3 });
+    } catch (e) {
+      lastErr = e;
+      const m = String(e?.message || e);
+      if (isProgramError(e) && !/blockhash not found/i.test(m)) throw e;
+    }
+  }
+  if (!/blockhash not found/i.test(String(lastErr?.message || lastErr))) throw lastErr;
+  const sigs = await Promise.allSettled(conns.map((c) => c.conn.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 5 })));
+  const ok = sigs.find((r) => r.status === 'fulfilled');
+  if (!ok) throw lastErr;
+  return ok.value;
+}

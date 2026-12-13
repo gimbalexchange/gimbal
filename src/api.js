@@ -4,7 +4,7 @@ import { PublicKey, Transaction, ComputeBudgetProgram, Keypair } from '@solana/w
 import { getAssociatedTokenAddressSync, createAssociatedTokenAccountIdempotentInstruction } from '@solana/spl-token';
 import { config, acct, txLink } from './config.js';
 import { getState } from './db.js';
-import { withRpc } from './rpc.js';
+import { withRpc, sendSigned } from './rpc.js';
 import { runtime } from './bootstrap.js';
 import { getProgram, pdas, pickAccounts, poolCandidates, ixAccountNames } from './program.js';
 import { backupOnly } from './wallets.js';
@@ -242,7 +242,7 @@ export function apiRouter({ platform = null } = {}) {
     const b = req.body || {};
     const raw = Buffer.from(String(b.transaction || ''), 'base64');
     if (!raw.length) throw fail('transaction is required');
-    const signature = await withRpc((c) => c.sendRawTransaction(raw, { skipPreflight: false, maxRetries: 3 }), { label: 'send' });
+    const signature = await sendSigned(raw);
     const blockhash = String(b.blockhash || '');
     const lastValidBlockHeight = Number(b.lastValidBlockHeight) || undefined;
     const conf = await withRpc((c) => (blockhash && lastValidBlockHeight
