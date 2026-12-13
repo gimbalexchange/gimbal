@@ -43,7 +43,7 @@ let listCache = { at: 0, v: null };
 
 async function jup(path) {
   const r = await fetch(`https://lite-api.jup.ag${path}`, { signal: AbortSignal.timeout(8000) });
-  if (!r.ok) throw new Error(`jupiter ${r.status}`);
+  if (!r.ok) throw new Error(`jupiter ${r.status} ${path.split('?')[0]}`);
   return r.json();
 }
 
@@ -137,9 +137,17 @@ export async function pairFor(quoteMint) {
 
 // The SOL curve's numbers converted into the quote at today's prices.
 export async function pairParams(mint, decimals) {
-  const [cfg, sUsd, prices] = await Promise.all([programConfig(), solUsd(), usdPrices([mint])]);
+  const WSOL = 'So11111111111111111111111111111111111111112';
+  const cfg = await programConfig();
+  let prices = await usdPrices([mint, WSOL]);
+  if (!prices[mint] || !prices[WSOL]) {
+    // one fresh try straight from Jupiter, skipping the cache
+    const j = await jup(`/price/v3?ids=${mint},${WSOL}`).catch((e) => { log.warn(`pair price: ${e.message}`); return {}; });
+    prices = { [mint]: Number(j?.[mint]?.usdPrice) || prices[mint], [WSOL]: Number(j?.[WSOL]?.usdPrice) || prices[WSOL] };
+  }
+  const sUsd = prices[WSOL] || (await solUsd());
   const qUsd = prices[mint];
-  if (!sUsd || !qUsd) throw new Error('no price for this token right now');
+  if (!sUsd || !qUsd) throw new Error(`no price for this token right now (sol ${sUsd}, token ${qUsd})`);
   const toQuote = (lamports) => BigInt(Math.max(1, Math.round((Number(lamports) / 1e9) * sUsd / qUsd * 10 ** decimals)));
   return {
     initialVirtualQuote: toQuote(cfg.initialVirtualSol),
