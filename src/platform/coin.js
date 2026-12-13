@@ -3,7 +3,7 @@ export const COIN = {
   name: 'Gimbal',
   symbol: 'GMBL',
   description: 'Self stabilizing markets on Solana. Every coin on Gimbal trades on its own living AMM.',
-  devBuyPercent: 10,                         // percent of supply bought inside the launch transaction
+  devBuyPercent: 5,                          // percent of supply bought inside the launch transaction
   siteUrl: 'https://gimbal.exchange',
   xUrl: 'https://x.com/gimbalexchange',
 };

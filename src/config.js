@@ -36,6 +36,7 @@ export const config = {
   treasuryMinSol: num(env.TREASURY_MIN_SOL, 0.05),
   treasuryKeepSol: num(env.TREASURY_KEEP_SOL, 0.01),
   crankFundSol: num(env.CRANK_FUND_SOL, 0.05),
+  devLaunchReserveSol: num(env.DEV_LAUNCH_RESERVE_SOL, 2.2), // kept in the dev wallet for the token launch and its 5% first buy
   deployBufferSol: num(env.DEPLOY_BUFFER_SOL, 0.05),
   maxDataLenFactor: num(env.MAX_DATA_LEN_FACTOR, 1.25), // programdata room for upgrades (ExtendProgram can add more later)
   writeChunkBytes: num(env.WRITE_CHUNK_BYTES, 900),

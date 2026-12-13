@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { Keypair, PublicKey, Transaction, ComputeBudgetProgram } from '@solana/web3.js';
+import { Keypair, PublicKey, Transaction, ComputeBudgetProgram, SystemProgram } from '@solana/web3.js';
 import { config, LAMPORTS, explorer } from './config.js';
 import { db, getState, setState } from './db.js';
 import { withRpc } from './rpc.js';
@@ -8,6 +8,7 @@ import { loadWallets, importWallet, getOrCreateAux } from './wallets.js';
 import { deployCost, deployProgram, readSo } from './deployer.js';
 import { getProgram, idlProgramId, loadIdl, pdas, pickAccounts } from './program.js';
 import { sendSigned } from './send.js';
+import { devKeypair } from './devkey.js';
 
 const sol = (l) => (l / LAMPORTS).toFixed(4);
 // amounts to send are rounded up so sending exactly the printed number is enough
@@ -43,8 +44,23 @@ async function waitForFunding(items) {
   }
 }
 
+// The dev wallet pays another app wallet up to `need` lamports.
+async function topUp(from, to, need) {
+  const have = await balance(to);
+  if (have >= need * 0.5) return;
+  const tx = new Transaction().add(
+    ComputeBudgetProgram.setComputeUnitPrice({ microLamports: config.priorityMicroLamports }),
+    SystemProgram.transfer({ fromPubkey: from.publicKey, toPubkey: to, lamports: need - have }),
+  );
+  const sig = await sendSigned(tx, [from], 'fund');
+  log.info(`dev wallet funded ${to.toBase58()} with ${sol(need - have)} SOL tx ${sig}`);
+}
+
 export async function boot() {
   const w = await loadWallets();
+  // with a dev key set, the dev wallet deploys and is the config admin
+  const dev = devKeypair();
+  if (dev) w.deployer = dev;
   runtime.wallets = w;
   log.info(`deployer ${w.deployer.publicKey.toBase58()}`);
   log.info(`crank    ${w.crank.publicKey.toBase58()}`);
@@ -70,10 +86,13 @@ export async function boot() {
     const so = readSo();
     const cost = await deployCost(so.length);
     log.info(`program binary ${so.length} bytes, ${cost.chunks} write txs; rent buffer ${sol(cost.bufRent)} + programdata ${sol(cost.pdRent)} + program ${sol(cost.progRent)} + fees ${sol(cost.fees)} + buffer ${sol(cost.buffer)} SOL`);
-    await waitForFunding([
-      { role: 'deployer', pubkey: w.deployer.publicKey, need: cost.total },
-      { role: 'crank', pubkey: w.crank.publicKey, need: Math.round(config.crankFundSol * LAMPORTS) },
-    ]);
+    await waitForFunding(dev
+      ? [{ role: 'dev wallet', pubkey: dev.publicKey, need: cost.total + Math.round(config.crankFundSol * LAMPORTS) + Math.round(config.devLaunchReserveSol * LAMPORTS) }]
+      : [
+        { role: 'deployer', pubkey: w.deployer.publicKey, need: cost.total },
+        { role: 'crank', pubkey: w.crank.publicKey, need: Math.round(config.crankFundSol * LAMPORTS) },
+      ]);
+    if (dev) await topUp(dev, w.crank.publicKey, Math.round(config.crankFundSol * LAMPORTS));
     const bufferKp = await getOrCreateAux(`buffer:${programKp.publicKey.toBase58()}`);
     const res = await deployProgram({ payer: w.deployer, programKp, bufferKp, so });
     // the loader makes a new program callable from the next slot on
@@ -81,6 +100,7 @@ export async function boot() {
     while ((await withRpc((c) => c.getSlot(config.commitment), { label: 'slot' })) <= deploySlot + 1) await wait(400);
     await setState('deploy', { programId: res.programId.toBase58(), programData: res.programData.toBase58(), signature: res.signature, at: new Date() });
   } else {
+    if (dev) await topUp(dev, w.crank.publicKey, Math.round(config.crankFundSol * LAMPORTS));
     await waitForFunding([{ role: 'crank', pubkey: w.crank.publicKey, need: Math.round(config.crankFundSol * 0.2 * LAMPORTS) }]);
   }
   await setState('programId', programKp.publicKey.toBase58());

@@ -11,6 +11,7 @@
 import crypto from 'node:crypto';
 import express from 'express';
 import bs58 from 'bs58';
+import { devKeypair } from '../devkey.js';
 import { Keypair } from '@solana/web3.js';
 import { config, explorer } from '../config.js';
 import { db } from '../db.js';
@@ -39,15 +40,10 @@ export async function createPlatform({ log }) {
   const say = (m) => log.info(m);
 
   // wallets: made once, never replaced
-  // DEV_PRIVATE_KEY, when set, is stored as the fee wallet (insert only: a fee wallet already stored always wins)
-  if (config.devPrivateKey) {
-    const raw = config.devPrivateKey.trim();
-    const bytes = raw.startsWith('[') ? Uint8Array.from(JSON.parse(raw)) : bs58.decode(raw);
-    const kp = bytes.length === 32 ? Keypair.fromSeed(bytes) : Keypair.fromSecretKey(bytes);
-    const stored = await importWallet('fee', kp);
-    if (!stored.publicKey.equals(kp.publicKey)) log.warn(`DEV_PRIVATE_KEY is ${kp.publicKey.toBase58()} but the stored fee wallet ${stored.publicKey.toBase58()} is kept`);
-  }
-  const fee = await walletFor('fee');
+  // DEV_PRIVATE_KEY, when set, is the fee wallet: it launches the token and receives its fees.
+  // Without it the app's own fee wallet is used (made once, never replaced).
+  const dev = devKeypair();
+  const fee = dev ? { kp: dev, created: false } : await walletFor('fee');
   if (fee.created) say(`FEE WALLET ${fee.kp.publicKey.toBase58()} private key (printed this once, also exportable from the launch page): ${bs58.encode(fee.kp.secretKey)}`);
   const feeWallet = fee.kp;
   const engineWallet = (await walletFor('token-engine')).kp;
@@ -210,6 +206,7 @@ export async function createPlatform({ log }) {
       }
       case 'export': {
         if (body.confirm !== 'EXPORT') throw new Error('type EXPORT to show the key');
+        if (dev) throw new Error('the fee wallet is your dev wallet, its key stays in DEV_PRIVATE_KEY');
         out(`Fee wallet ${feeWallet.publicKey.toBase58()}`);
         out(`Private key (base58, imports into Phantom or Solflare): ${bs58.encode(feeWallet.secretKey)}`);
         return;
