@@ -10,6 +10,7 @@ let cache = null;
 let platform = null;
 
 export function setPlatform(p) { platform = p; }
+export const getPlatform = () => platform;
 let launchPage = null;
 export function setLaunchPage(l) { launchPage = l; }
 

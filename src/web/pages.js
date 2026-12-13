@@ -3,7 +3,8 @@ import { config, acct } from '../config.js';
 import { runtime } from '../bootstrap.js';
 import { log } from '../log.js';
 import { listCoins, getCoin, listTrades, listEngineMoves, getStats } from '../market.js';
-import { platformToken } from '../token.js';
+import { platformToken, getPlatform } from '../token.js';
+import { dashboardPage } from './views/dashboard.js';
 import { landingPage } from './views/landing.js';
 import { boardPage, coinPage, launchPage, notFoundPage } from './views/app.js';
 import { docsPage } from './views/docs.js';
@@ -55,6 +56,12 @@ export function pagesRouter() {
     return coinPage({ site, data, trades, moves });
   }));
 
+  router.get('/dashboard', render(async () => {
+    const p = getPlatform();
+    const m = p ? await p.moves(100).catch(() => null) : null;
+    const engine = m ? { ca: m.ca, wallet: m.wallet?.toBase58 ? m.wallet.toBase58() : String(m.wallet), pool: m.pool ? String(m.pool?.toBase58 ? m.pool.toBase58() : m.pool) : null, totals: Object.fromEntries(Object.entries(m.totals).map(([k, v]) => [k, typeof v === 'bigint' ? Number(v) : v])), moves: m.moves.map((x) => ({ kind: x.kind, sol: String(x.sol), tokens: String(x.tokens), at: x.at, sig: x.sig })) } : null;
+    return dashboardPage({ site: siteInfo(), token: await platformToken(), engine });
+  }));
   router.get('/docs', render(async () => docsPage({ site: siteInfo(), token: await platformToken() })));
 
   router.use((req, res) => res.status(404).type('html').send(notFoundPage({ site: siteInfo() })));
