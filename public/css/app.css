@@ -133,3 +133,4 @@ main.emptyboard .empty { align-items: flex-start; text-align: left; margin: 0; p
 main.emptyboard .head { margin-bottom: 18px; }
 main.emptyboard .empty > * { align-self: flex-start; text-align: left; }
 main.emptyboard .empty { display: flex; flex-direction: column; gap: 10px; }
+img.gm { border-radius: 50%; object-fit: cover; background: #e9ebef; display: block; }

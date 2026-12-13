@@ -96,12 +96,17 @@ export function sparkline(values, up = true) {
 }
 
 // One coin card on the board. Elements without a value are left out.
+// The coin's own image when it has one, otherwise its generated mark.
+export function coinMark(c, size = 40) {
+  return c.image ? `<img class="gm" src="${esc(c.image)}" width="${size}" height="${size}" alt="" loading="lazy">` : gimbalMark(c.mint, size);
+}
+
 export function coinCard(c) {
   const up = (c.change24h ?? 0) >= 0;
   const move = c.lastMove ? describeMove(c.lastMove, c.symbol) : null;
   const progress = Math.round((c.progress ?? 0) * 100);
   return `<a class="coin" href="/app/${esc(c.mint)}" data-mint="${esc(c.mint)}">
-  <div class="top">${gimbalMark(c.mint)}<div class="nm"><b>$${esc(c.symbol)}</b><span>${esc(c.name)}</span></div>
+  <div class="top">${coinMark(c)}<div class="nm"><b>$${esc(c.symbol)}</b><span>${esc(c.name)}</span></div>
   <div class="mc">${c.marketCapUsd ? usd(c.marketCapUsd) : ''}${c.change24h !== undefined ? `<span class="${up ? 'up' : 'dn'}">${pct(c.change24h)}</span>` : ''}</div></div>
   ${sparkline(c.spark, up)}
   ${move ? `<div class="mv">${esc(move.label)} ${esc(move.amount)}<span>${ago(c.lastMove.blockTime)}</span></div>` : ''}

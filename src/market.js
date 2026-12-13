@@ -58,12 +58,29 @@ export async function programConfig() {
 
 export const isSettled = (state) => String(state?.phase || '').toLowerCase() === 'settled';
 
+// The coin's image comes from its metadata file; it is read once and kept with the coin.
+const imageLookups = new Set();
+function loadImage(c) {
+  if (c.image || !c.uri || imageLookups.has(c.mint)) return;
+  imageLookups.add(c.mint);
+  fetch(c.uri, { signal: AbortSignal.timeout(8000) })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      const image = typeof j?.image === 'string' && /^https:\/\//.test(j.image) ? j.image : null;
+      if (image) return db.coins.updateOne({ mint: c.mint }, { $set: { image } });
+      return null;
+    })
+    .catch(() => {})
+    .finally(() => setTimeout(() => imageLookups.delete(c.mint), 60_000));
+}
+
 export function coinView(c, usd, cfg) {
+  loadImage(c);
   const priceSol = reservePrice(c.state?.virtualSol, c.state?.virtualToken);
   const v = {
     mint: c.mint, mintLink: acct(c.mint).explorer,
     pool: c.pool, poolLink: c.pool ? acct(c.pool).explorer : undefined,
-    name: c.name, symbol: c.symbol, uri: c.uri,
+    name: c.name, symbol: c.symbol, uri: c.uri, image: c.image || undefined,
     createdAt: c.createdAt,
     state: c.state,
   };

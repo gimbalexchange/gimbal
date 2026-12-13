@@ -1,6 +1,6 @@
 import { page } from '../layout.js';
 import {
-  esc, usd, pct, price, short, coinCard, gimbalMark, tradeRow, moveRow,
+  esc, usd, pct, price, short, coinCard, coinMark, gimbalMark, tradeRow, moveRow,
 } from '../../../public/js/format.js';
 
 const json = (v) => esc(JSON.stringify(v));
@@ -41,7 +41,7 @@ export function coinPage({ site, data, trades, moves }) {
   const body = `<main class="app wrap terminal" data-coin="${json({ mint: c.mint, symbol: c.symbol, settled: Boolean(settled), mcapPerSol: c.marketCapUsd && c.priceSol ? c.marketCapUsd / c.priceSol : 0 })}">
   <div class="cp">
     <div class="cpanel">
-      <div class="ph">${gimbalMark(c.mint, 34)}<b>$${esc(c.symbol)}</b><span>${esc(c.name)}</span>${c.change24h !== undefined ? `<span class="${up ? 'up' : 'dn'}" id="chg">${pct(c.change24h)}</span>` : ''}<a class="addr" href="${esc(c.mintLink)}" target="_blank" rel="noopener">${esc(short(c.mint))}</a></div>
+      <div class="ph">${coinMark(c, 34)}<b>$${esc(c.symbol)}</b><span>${esc(c.name)}</span>${c.change24h !== undefined ? `<span class="${up ? 'up' : 'dn'}" id="chg">${pct(c.change24h)}</span>` : ''}<a class="addr" href="${esc(c.mintLink)}" target="_blank" rel="noopener">${esc(short(c.mint))}</a></div>
       <div class="stats" id="stats">${stats.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
       <div class="chartbox"><canvas id="chart"></canvas></div>
       <div class="legend"><span><i class="k absorption"></i>Absorption</span><span><i class="k distribution"></i>Distribution</span><span><i class="k burn"></i>Supply burn</span></div>
