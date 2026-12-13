@@ -228,11 +228,11 @@ export function createEngine({ store, chain, venue, recycles = false, rules = RU
   async function liquidityStep(s) {
     if (venue.kind() !== 'cpmm' || !venue.liquidityIxs) return;
     const RESERVE = 50_000_000n; // fees, rent and wrap headroom stay in the wallet
-    let budget = big(s.liquidityBudget);
+    const budget = big(s.liquidityBudget);
     if (budget < rules.liquidityMin) return;
     const spare = big(await chain.balance()) - RESERVE;
-    if (spare < budget) budget = spare;
-    if (budget < rules.liquidityMin) { s.liquidityBudget = 0n; return; }
+    // a budget the wallet can no longer cover is dropped, so it never blocks the float the engine trades with
+    if (spare < budget * 2n) { s.liquidityBudget = 0n; return; }
     // the budget is spent once, whatever happens, so a failed deposit never repeats the buy
     s.liquidityBudget = 0n;
     await save(s);
