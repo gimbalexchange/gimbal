@@ -141,13 +141,14 @@ export async function listPairs({ all = false } = {}) {
     usdPrices(pairs.map((p) => p.quoteMint)),
     Promise.all(pairs.map((p) => tokenInfo(p.quoteMint))),
   ]);
+  const rank = (m) => { const i = DEFAULT_PAIRS.indexOf(m); return i < 0 ? 100 : i; };
   return pairs.map((p, i) => ({
     ...p,
     symbol: infos[i]?.symbol || p.quoteMint.slice(0, 4),
     name: infos[i]?.name || '',
     icon: infos[i]?.icon || null,
     usd: prices[p.quoteMint],
-  }));
+  })).sort((a, b) => rank(a.quoteMint) - rank(b.quoteMint) || a.symbol.localeCompare(b.symbol));
 }
 
 export async function pairFor(quoteMint) {
