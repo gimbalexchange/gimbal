@@ -61,7 +61,7 @@ export function metadataSymbol(data) {
   return b.subarray(o, o + symLen).toString('utf8').replace(/\0/g, '').trim();
 }
 
-export function createLaunchPage({ config = {}, storage, log = console.log, connection, fetchImpl, now = Date.now, env = process.env, wallet: injectedWallet, prepare, launch, host, postLaunchNeed, btcRecipient, galena } = {}) {
+export function createLaunchPage({ config = {}, storage, log = console.log, connection, fetchImpl, now = Date.now, env = process.env, wallet: injectedWallet, prepare, launch, host } = {}) {
   if (!storage) throw new Error('launch page needs storage');
   const store = makeStore(storage);
   const fetch = fetchImpl || globalThis.fetch;
@@ -75,7 +75,7 @@ export function createLaunchPage({ config = {}, storage, log = console.log, conn
   function getAdmin() {
     if (admin) return admin;
     const wallet = injectedWallet || loadWallet(config.devPrivateKey || env.DEV_PRIVATE_KEY);   // never logged
-    admin = makeAdmin({ store, creds, wallet, conn: getConn(), bases: bases(), fetch, now, ...(prepare ? { prepare } : {}), ...(launch ? { launch } : {}), ...(host ? { host } : {}), ...(postLaunchNeed ? { postLaunchNeed } : {}), ...(btcRecipient ? { btcRecipient } : {}), ...(galena ? { galena } : {}) });
+    admin = makeAdmin({ store, creds, wallet, conn: getConn(), bases: bases(), fetch, now, ...(prepare ? { prepare } : {}), ...(launch ? { launch } : {}), ...(host ? { host } : {}) });
     return admin;
   }
 
@@ -96,8 +96,6 @@ export function createLaunchPage({ config = {}, storage, log = console.log, conn
     return { activeCa: s.activeCa || null, launched: L?.status === 'done', mint: L?.mint || null, status: L?.status || null, signature: L?.signature || null, dryOkAt: L?.dryOkAt || null, pastLaunches: (s.pastLaunches || []).length };
   }
   async function activeCa() { return (await storage.kvGet(NS, 'state'))?.activeCa || null; }
-  // true while the owner has paused the automatic SOL to BTC top ups from the launch page
-  async function topupsPaused() { return Boolean((await storage.kvGet(NS, 'state'))?.topupsPaused); }
 
   let live = { at: 0, ca: null, value: null };
   async function liveCoin() {
@@ -159,6 +157,6 @@ export function createLaunchPage({ config = {}, storage, log = console.log, conn
     }
   }
   const getAdminPage = () => PAGE;
-  return { router, init, state, activeCa, topupsPaused, liveCoin, coin: COIN };
+  return { router, init, state, activeCa, liveCoin, coin: COIN };
 }
 

@@ -19,24 +19,20 @@ button.red{background:#E5202B;border-color:#E5202B;color:#fff}button:disabled{op
 <div class="card"><div class="kv" id="kv"></div></div>
 <div class="card"><div class="btns" style="margin-top:0"><button data-a="dryrun">Dry run</button><button data-a="activate" id="on">Put CA on site</button><button data-a="deactivate" id="off">Take CA off site</button><button data-a="reset" id="new">Start a new launch</button></div>
 <div class="row2" style="margin-top:16px"><div><label>Type LAUNCH to launch</label><input id="confirm" autocomplete="off"></div><button data-a="launch" class="red" id="go">Launch</button></div></div>
-<div class="card"><label>Fees</label><div class="btns" style="margin-top:0"><button data-a="fees" id="fchk">Check fees</button><button data-a="topups-off" id="toff">Pause Bitcoin top ups</button><button data-a="topups-on" id="ton">Resume Bitcoin top ups</button></div>
+<div class="card"><label>Fees</label><div class="btns" style="margin-top:0"><button data-a="fees" id="fchk">Check fees</button></div>
 <div class="row2" style="margin-top:16px"><div><label>Type CLAIM to claim all fees into the dev wallet</label><input id="cconfirm" autocomplete="off"></div><button data-a="claim" class="red" id="cgo">Claim</button></div></div>
-<div class="card"><label>Old Galena data in the database</label><div class="btns" style="margin-top:0"><button data-a="galena-check">Check Galena data</button></div>
-<div class="row2" style="margin-top:16px"><div><label>Type DELETE GALENA to delete it for good (wallet keys are kept)</label><input id="gconfirm" autocomplete="off"></div><button data-a="galena-delete" class="red">Delete</button></div></div>
 <div class="card"><label>What happened</label><pre id="log"></pre></div>
 </div></div>
 <script>
 var pass='';var $=function(i){return document.getElementById(i)};
 function show(s){var L=s.launch,rows=[['Coin',s.token.name+' ($'+s.token.symbol+'), dev buy '+s.token.devBuy+'%'],['Description',s.token.description],['Dev wallet',s.wallet],['Balance',s.balance],
-['CA',L?L.mint:'made by the first dry run'],['Launch',L?(L.status==='done'?'launched':(L.dryOk?'dry run passed, ready':'not launched')):'not started'],['On the site',s.activeCa?'yes, loop running':'no, loop is not touching the wallet']];
-rows.push(['Bitcoin top ups',s.topups==='paused'?'paused, the app is not swapping SOL to BTC':'on, the app swaps SOL to BTC when the Bitcoin wallet runs low']);
-if(s.afterLaunch)rows.push(['After launch',s.afterLaunch.setup+' Solana side setup, '+s.afterLaunch.perDay+' per day for Bitcoin stamps']);
+['CA',L?L.mint:'made by the first dry run'],['Launch',L?(L.status==='done'?'launched':(L.dryOk?'dry run passed, ready':'not launched')):'not started'],['On the site',s.activeCa?'yes, the engine is running':'no']];
 if(L&&L.signature)rows.push(['Launch tx','<a target="_blank" rel="noopener" href="https://solscan.io/tx/'+L.signature+'">'+L.signature.slice(0,10)+'…</a>']);
 if(L&&L.status==='done')rows.push(['Raydium','<a target="_blank" rel="noopener" href="https://raydium.io/launchpad/token/?mint='+L.mint+'">open the coin page</a>']);
 $('kv').innerHTML=rows.map(function(r){return '<span>'+r[0]+'</span><span>'+r[1]+'</span>'}).join('');
 var done=L&&L.status==='done',active=s.activeCa&&L&&s.activeCa===L.mint;
 $('go').disabled=!(L&&L.dryOk&&!done);$('on').disabled=!(done&&!active);$('off').disabled=!s.activeCa;$('new').disabled=!(L&&!active);
-document.querySelector('[data-a=dryrun]').disabled=!!done;$('fchk').disabled=!done;$('cgo').disabled=!done;$('toff').disabled=s.topups==='paused';$('ton').disabled=s.topups!=='paused';}
+document.querySelector('[data-a=dryrun]').disabled=!!done;$('fchk').disabled=!done;$('cgo').disabled=!done;}
 function call(action,extra){var b=Object.assign({pass:pass,action:action},extra||{});document.querySelectorAll('button').forEach(function(x){x.dataset.was=x.disabled;x.disabled=true});
 if(action!=='status')$('log').textContent='working…';
 return fetch(location.pathname+'/do',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){return [r.status,j]})}).then(function(x){
@@ -46,5 +42,5 @@ $('err').textContent='';$('in').classList.remove('hide');if(j.status)show(j.stat
 if(action!=='status'||j.error)$('log').textContent=(j.lines||[]).join('\\n')+(j.error?'\\n\\nSTOPPED: '+j.error:'');
 }).catch(function(e){document.querySelectorAll('button').forEach(function(y){y.disabled=false});$('log').textContent='request failed: '+e})}
 $('unlock').onclick=function(){pass=$('pass').value;call('status')};$('pass').onkeydown=function(e){if(e.key==='Enter')$('unlock').click()};
-document.querySelectorAll('[data-a]').forEach(function(b){b.onclick=function(){var a=b.dataset.a;call(a,a==='launch'?{confirm:$('confirm').value}:a==='claim'?{confirm:$('cconfirm').value}:a==='galena-delete'?{confirm:$('gconfirm').value}:{}).then(function(){if(a==='launch')$('confirm').value='';if(a==='claim')$('cconfirm').value='';if(a==='galena-delete')$('gconfirm').value=''})}});
+document.querySelectorAll('[data-a]').forEach(function(b){b.onclick=function(){var a=b.dataset.a;call(a,a==='launch'?{confirm:$('confirm').value}:a==='claim'?{confirm:$('cconfirm').value}:{}).then(function(){if(a==='launch')$('confirm').value='';if(a==='claim')$('cconfirm').value='';if(a==='galena-delete')$('gconfirm').value=''})}});
 </script></body></html>`;
