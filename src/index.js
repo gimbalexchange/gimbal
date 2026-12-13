@@ -6,8 +6,8 @@ import { boot, runtime } from './bootstrap.js';
 import { startIndexer } from './indexer.js';
 import { startCrank } from './crank.js';
 import { startTreasury } from './treasury.js';
-import { createPlatform } from './platform/index.js';
-import { setPlatform } from './token.js';
+import { createPlatform, useActiveCa } from './platform/index.js';
+import { setPlatform, setLaunchPage } from './token.js';
 import { createLaunchPage } from './launchpage/index.js';
 import { launchStorage } from './launchpage/storage.js';
 
@@ -21,6 +21,8 @@ async function main() {
   createServer({ platform, launchPage }).listen(config.port, () => log.info(`Gimbal on :${config.port}`));
   platform.start();
   await launchPage.init();
+  setLaunchPage(launchPage);
+  useActiveCa(() => launchPage.activeCa());
 
   for (;;) {
     try {

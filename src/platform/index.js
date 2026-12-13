@@ -35,6 +35,9 @@ const rand = (n) => crypto.randomBytes(n).toString('base64url').replace(/[-_]/g,
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+let externalActiveCa = null;
+export function useActiveCa(fn) { externalActiveCa = fn; }
+
 export async function createPlatform({ log }) {
   const store = createStore(db.platform);
   const say = (m) => log.info(m);
@@ -66,6 +69,9 @@ export async function createPlatform({ log }) {
   };
 
   async function liveMint() {
+    // the CA put on the site from the launch page (src/launchpage) is the token the engine works on
+    const onSite = externalActiveCa ? await externalActiveCa().catch(() => null) : null;
+    if (onSite) return onSite;
     const s = await launchStore.getState();
     const mint = s.launch?.status === 'done' ? s.launch.mint : null;
     return mint && (s.activeCa === mint || config.tokenCa === mint) ? mint : null;

@@ -10,6 +10,8 @@ let cache = null;
 let platform = null;
 
 export function setPlatform(p) { platform = p; }
+let launchPage = null;
+export function setLaunchPage(l) { launchPage = l; }
 
 function readBorshString(buf, off) {
   const len = buf.readUInt32LE(off);
@@ -27,7 +29,8 @@ async function readSymbol(mint) {
 // Returns null while there is no token. The symbol is '' until it has been read on chain.
 export async function platformToken() {
   const live = platform ? await platform.siteToken().catch(() => null) : null;
-  const ca = config.tokenCa || live?.ca;
+  const fromPage = launchPage ? await launchPage.activeCa().catch(() => null) : null;
+  const ca = config.tokenCa || fromPage || live?.ca;
   if (!ca) return null;
   if (!cache || cache.ca !== ca || Date.now() - cache.at > REFRESH_MS) {
     const symbol = await readSymbol(ca).catch(() => cache?.symbol || '');
