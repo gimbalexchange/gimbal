@@ -17,6 +17,7 @@ export function createServer({ platform = null } = {}) {
   app.use('/api', apiRouter({ platform }));
   if (platform) app.use(platform.router);
   app.use('/assets', express.static(path.join(root, 'public'), { index: false, redirect: false, etag: false, lastModified: false }));
+  app.get('/favicon.ico', (req, res) => res.sendFile(path.join(root, 'public', 'img', 'favicon.ico')));
   // three.js is served from the installed package so the version stays pinned in package.json.
   const threeBuild = path.join(root, 'node_modules/three/build');
   for (const file of ['three.module.js', 'three.core.js']) {

@@ -47,7 +47,8 @@ export function page({ title, body, styles = [], scripts = [], app = false, site
 <script>document.documentElement.classList.add('js')</script>
 <title>${esc(title ? `${title} · Gimbal` : 'Gimbal')}</title>
 <meta name="description" content="${esc(DESCRIPTION)}">
-<link rel="icon" href="/assets/img/mark.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/img/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600&display=swap" rel="stylesheet">
 ${css}
