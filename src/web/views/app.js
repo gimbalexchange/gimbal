@@ -8,12 +8,13 @@ const json = (v) => esc(JSON.stringify(v));
 export function boardPage({ site, coins, ready }) {
   const grid = coins.length
     ? `<div class="grid" id="grid">${coins.map(coinCard).join('')}</div>`
-    : `<div class="empty" id="grid">${gimbalMark('gimbal', 72)}<b>The board is open.</b><p>Deploy the first coin. Its engine starts with the first swap.</p>${ready ? '<a class="btn" href="/app/launch">Deploy a coin</a>' : ''}</div>`;
-  const body = `<main class="app wrap">
+    : `<div class="empty" id="grid"><b>The board is open.</b><p>Deploy the first coin. Its engine starts with the first swap.</p>${ready ? '<a class="btn" href="/app/launch">Deploy a coin</a>' : ''}</div>`;
+  const body = `${coins.length ? '' : '<canvas id="gl" aria-hidden="true"></canvas>'}<main class="app wrap${coins.length ? '' : ' emptyboard'}">
   <div class="head"><h1>Live engines <em>on Gimbal.</em></h1>${ready ? '<a class="btn" href="/app/launch">Deploy a coin</a>' : ''}</div>
   ${grid}
 </main>`;
-  return page({ title: 'Pools', site, body, app: true, styles: ['/assets/css/app.css'], scripts: ['/assets/js/board.js'] });
+  const scene = coins.length ? {} : { bodyClass: 'sidescene', bodyAttrs: ' data-scene-x="0.24"' };
+  return page({ title: 'Pools', site, body, app: true, ...scene, styles: ['/assets/css/app.css'], scripts: ['/assets/js/board.js', ...(coins.length ? [] : ['/assets/js/scene.js'])] });
 }
 
 export function coinPage({ site, data, trades, moves }) {
@@ -60,7 +61,9 @@ export function coinPage({ site, data, trades, moves }) {
 }
 
 export function launchPage({ site }) {
-  const body = `<main class="app wrap launch">
+  const body = `<canvas id="gl" aria-hidden="true"></canvas>
+<main class="app wrap launch">
+  <div class="launchcol">
   <div class="head"><h1>Deploy a coin <em>with its own engine.</em></h1></div>
   <form class="cpanel flow" id="launch" autocomplete="off" novalidate>
     <ol class="steps"><li class="on">Coin</li><li>Image</li><li>First buy</li><li>Confirm</li></ol>
@@ -83,8 +86,9 @@ export function launchPage({ site }) {
     <p class="err" id="err" role="alert"></p>
     <div class="nav2"><button type="button" class="btn ghost" id="back">Back</button><button type="submit" class="btn wide" id="next">Continue</button></div>
   </form>
+  </div>
 </main>`;
-  return page({ title: 'Launch', site, body, app: true, styles: ['/assets/css/app.css'], scripts: ['/assets/js/launch.js'] });
+  return page({ title: 'Launch', site, body, app: true, bodyClass: 'sidescene', bodyAttrs: ' data-scene-x="0.24"', styles: ['/assets/css/app.css'], scripts: ['/assets/js/launch.js', '/assets/js/scene.js'] });
 }
 
 export function notFoundPage({ site }) {

@@ -1,6 +1,6 @@
 import { esc, short, compact } from '../../public/js/format.js';
 
-export const BRAND_MARK = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#16181c" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="10" ry="4.2"/><ellipse cx="12" cy="12" rx="4.2" ry="10"/><circle cx="12" cy="12" r="2.2" fill="#16181c"/></svg>';
+export const BRAND_MARK = '<img class="mark" src="/assets/img/apple-touch-icon.png" width="26" height="26" alt="">';
 
 const DESCRIPTION = 'Gimbal is a Solana launchpad where every coin trades on its own living AMM with a market making engine compiled into the pool program.';
 
@@ -36,7 +36,7 @@ export function tokenBox(token, extraClass = '') {
   return `<div class="ca-box ${extraClass}"><div class="ca-row"><b>${esc(label)}</b><a href="${esc(token.link)}" target="_blank" rel="noopener" title="${esc(token.ca)}">${esc(short(token.ca))}</a><button type="button" data-copy="${esc(token.ca)}">Copy</button></div><a class="btn pill" href="${esc(token.buyUrl)}" target="_blank" rel="noopener">${token.symbol ? `Buy $${esc(token.symbol)}` : 'Buy'}</a>${engineLine(token.engine)}</div>`;
 }
 
-export function page({ title, body, styles = [], scripts = [], app = false, site, bodyClass = '' }) {
+export function page({ title, body, styles = [], scripts = [], app = false, site, bodyClass = '', bodyAttrs = '' }) {
   const css = ['/assets/css/base.css', ...styles].map((h) => `<link rel="stylesheet" href="${h}">`).join('');
   const js = scripts.map((s) => `<script type="module" src="${s}"></script>`).join('');
   return `<!DOCTYPE html>
@@ -53,7 +53,7 @@ export function page({ title, body, styles = [], scripts = [], app = false, site
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600&display=swap" rel="stylesheet">
 ${css}
 </head>
-<body class="${esc(bodyClass)}" data-cluster="${esc(site.cluster)}">
+<body class="${esc(bodyClass)}" data-cluster="${esc(site.cluster)}"${bodyAttrs}>
 ${nav({ app })}
 ${body}
 ${footer(site)}

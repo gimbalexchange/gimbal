@@ -118,3 +118,18 @@ i.k.graduation { background: var(--ink); }
   .rows .row span:nth-child(4) { display: none; }
   .flow { padding: 18px; }
 }
+
+/* launch: form on the left, the gimbal on the right, centered as one composition */
+.sidescene #gl { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; display: block; pointer-events: none; }
+.sidescene main.app { position: relative; z-index: 1; }
+main.launch { min-height: calc(100vh - 120px); display: flex; align-items: center; justify-content: center; padding-top: 96px; }
+main.launch .launchcol { width: 100%; max-width: 1080px; display: grid; grid-template-columns: minmax(0, 560px); }
+main.launch .flow { background: rgba(255, 255, 255, .82); backdrop-filter: blur(6px); }
+.brand .mark { border-radius: 50%; display: block; }
+@media (max-width: 900px) { main.launch .launchcol { grid-template-columns: 1fr; } .sidescene #gl { opacity: .35; } }
+
+main.emptyboard { min-height: calc(100vh - 120px); display: flex; flex-direction: column; justify-content: center; }
+main.emptyboard .empty { align-items: flex-start; text-align: left; margin: 0; padding: 0; max-width: 520px; }
+main.emptyboard .head { margin-bottom: 18px; }
+main.emptyboard .empty > * { align-self: flex-start; text-align: left; }
+main.emptyboard .empty { display: flex; flex-direction: column; gap: 10px; }

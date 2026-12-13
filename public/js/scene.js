@@ -296,6 +296,8 @@ void main() {
       last = y;
       return { y, s: SHAPES[sec.dataset.shape] ?? 0, side: center ? 0 : sec.classList.contains('right') ? -1 : 1, oy: center ? 1 : 0 };
     });
+    // pages without story sections (the launch page) keep the gimbal in one place
+    if (!keys.length) keys = [{ y: 0, s: 0, side: 0, oy: 0 }];
   }
   buildKeys();
   addEventListener('load', buildKeys);
@@ -331,7 +333,8 @@ void main() {
   addEventListener('pointerup', () => { drag = null; canvas.style.cursor = 'grab'; });
   canvas.style.cursor = 'grab';
 
-  let offX = 0.17; let offY = 0;
+  const sx = Number(document.body.dataset.sceneX);
+  let offX = Number.isFinite(sx) ? sx : 0.17; let offY = 0;
   function applyOffset() {
     const w = innerWidth; const h = innerHeight; const mob = w < 760;
     camera.fov = mob ? 46 : 32;
@@ -360,7 +363,7 @@ void main() {
     mat.uniforms.uArc.value = s.a.s === s.b.s ? 0 : 1;
     damp.side += (s.a.side + (s.b.side - s.a.side) * s.u - damp.side) * (1 - Math.exp(-dt * 5));
     damp.oy += (s.a.oy + (s.b.oy - s.a.oy) * s.u - damp.oy) * (1 - Math.exp(-dt * 5));
-    offY = 0.15 * damp.oy; offX = 0.18 * damp.side;
+    if (Number.isFinite(sx)) { offY = 0; offX = sx; } else { offY = 0.15 * damp.oy; offX = 0.18 * damp.side; }
     applyOffset();
 
     // Shocks hit the rings every few seconds; the orb and its price line stay level.
