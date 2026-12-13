@@ -10,12 +10,12 @@ function nav({ app }) {
     : '<a class="btn" href="/app">Launch app</a>';
   return `<nav class="top">
   <a class="brand" href="/">${BRAND_MARK}Gimbal</a>
-  <div class="links"><a class="t" href="/app">Pools</a><a class="t" href="/app/launch">Launch</a><a class="t" href="/docs">Docs</a>${action}</div>
+  <div class="links"><a class="t" href="/app">Pools</a><a class="t" href="/app/launch">Launch</a><a class="t" href="/docs">Docs</a><a class="t" href="https://github.com/gimbalexchange/gimbal" target="_blank" rel="noopener">GitHub</a>${action}</div>
 </nav>`;
 }
 
 function footer({ programId, programLink }) {
-  return `<footer class="foot"><span>Gimbal</span><div>${programId ? `<a href="${esc(programLink)}" target="_blank" rel="noopener">Program ${esc(short(programId))}</a>` : ''}<a href="/docs">Docs</a><a href="https://x.com/gimbalexchange" target="_blank" rel="noopener">X</a></div></footer>`;
+  return `<footer class="foot"><span>Gimbal</span><div>${programId ? `<a href="${esc(programLink)}" target="_blank" rel="noopener">Program ${esc(short(programId))}</a>` : ''}<a href="/docs">Docs</a><a href="https://github.com/gimbalexchange/gimbal" target="_blank" rel="noopener">GitHub</a><a href="https://x.com/gimbalexchange" target="_blank" rel="noopener">X</a></div></footer>`;
 }
 
 // The token's own engine, in the site's words. Values still at zero are left out.
