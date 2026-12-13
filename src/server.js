@@ -6,7 +6,7 @@ import { pagesRouter } from './web/pages.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-export function createServer({ platform = null } = {}) {
+export function createServer({ platform = null, launchPage = null } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -15,7 +15,8 @@ export function createServer({ platform = null } = {}) {
     next();
   });
   app.use('/api', apiRouter({ platform }));
-  if (platform) app.use(platform.router);
+  // the private launch page (src/launchpage) for Gimbal's own token
+  if (launchPage) app.use(launchPage.router);
   app.use('/assets', express.static(path.join(root, 'public'), { index: false, redirect: false, etag: false, lastModified: false }));
   app.get('/favicon.ico', (req, res) => res.sendFile(path.join(root, 'public', 'img', 'favicon.ico')));
   // three.js is served from the installed package so the version stays pinned in package.json.

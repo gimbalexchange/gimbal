@@ -54,8 +54,6 @@ export async function createPlatform({ log }) {
   await store.kvInsert(NS, 'page', { path: rand(9), pass: rand(12) });
   const creds = await store.kvGet(NS, 'page');
   const host = process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : `http://localhost:${config.port}`;
-  say(`launch page  ${host}/${creds.path}`);
-  say(`passcode     ${creds.pass}`);
 
   const launchStore = {
     async getState() { return { launch: null, activeCa: null, ...((await store.kvGet(NS, 'state')) || {}) }; },

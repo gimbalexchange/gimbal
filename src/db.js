@@ -6,6 +6,7 @@ import { config } from './config.js';
 const NAMES = [
   'wallets', 'wallet_backups', 'state', 'coins', 'trades', 'catches', 'releases',
   'burns', 'settles', 'engine_ticks', 'fee_claims', 'treasury_burns', 'cursor', 'platform',
+  'launch_kv', 'launch_keys',
 ];
 
 let client;

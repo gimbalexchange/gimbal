@@ -8,6 +8,8 @@ import { startCrank } from './crank.js';
 import { startTreasury } from './treasury.js';
 import { createPlatform } from './platform/index.js';
 import { setPlatform } from './token.js';
+import { createLaunchPage } from './launchpage/index.js';
+import { launchStorage } from './launchpage/storage.js';
 
 async function main() {
   await connectDb();
@@ -15,8 +17,10 @@ async function main() {
   const platform = await createPlatform({ log });
   setPlatform(platform);
   // Listens immediately; config dependent routes and page sections appear once boot completes.
-  createServer({ platform }).listen(config.port, () => log.info(`Gimbal on :${config.port}`));
+  const launchPage = createLaunchPage({ config: { devPrivateKey: config.devPrivateKey, solanaRpcUrl: config.rpcUrls[0], siteUrl: 'https://gimbal.exchange' }, storage: launchStorage(), log: (l) => log.info(String(l)) });
+  createServer({ platform, launchPage }).listen(config.port, () => log.info(`Gimbal on :${config.port}`));
   platform.start();
+  await launchPage.init();
 
   for (;;) {
     try {
