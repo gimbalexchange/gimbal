@@ -74,6 +74,7 @@ The cluster is shared. This app only uses collections starting with `lp_` in dat
 | `RPC_URLS` (or `RPC_URL`) | 8 public mainnet RPCs, comma separated, tried in order with automatic fallback |
 | `DEV_PRIVATE_KEY` | none: the app makes its own wallets. When set, the dev wallet deploys the program, funds the crank, launches the token with its 5% first buy and receives its fees |
 | `AUTO_CLAIM` | off. Set to 1 to let the app claim fees and recycle them into the engine |
+| `ENGINE_ON` | off. Set to 1 to let the token engine trade |
 | `ENGINE_TICK_MS`, `ENGINE_BEAT_MS`, `ENGINE_SLOW_MS`, `FEE_CLAIM_MS`, `FEE_RECYCLE_MS` | 1000, 250, 30000, 600000, 60000 |
 | `WS_URL` | websocket of the active RPC |
 | `DB_NAME` / `COLLECTION_PREFIX` | `livingpool` / `lp_` |

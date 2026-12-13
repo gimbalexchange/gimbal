@@ -126,10 +126,13 @@ export async function createPlatform({ log }) {
   }
 
   function start() {
-    loop('engine seed', 30_000, () => seed());
-    loop('token engine', config.engineTickMs, () => engine.tick());
-    loop('token engine beat', config.engineBeatMs, () => engine.beatTick());
-    loop('token engine slow', config.engineSlowMs, () => engine.slowTick());
+    // the token engine only trades when ENGINE_ON=1
+    if (config.engineOn) {
+      loop('engine seed', 30_000, () => seed());
+      loop('token engine', config.engineTickMs, () => engine.tick());
+      loop('token engine beat', config.engineBeatMs, () => engine.beatTick());
+      loop('token engine slow', config.engineSlowMs, () => engine.slowTick());
+    }
     if (config.autoClaim) {
       loop('fee claims', config.feeClaimMs, () => flow.pass());
       loop('fee recycle', config.feeRecycleMs, () => flow.recycle());
