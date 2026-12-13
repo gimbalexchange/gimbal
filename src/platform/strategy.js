@@ -15,7 +15,7 @@ export const RULES = Object.freeze({
   quietMs: 120_000,          // a chart with no change for 2 minutes gets a drip
   dripShare: 0.02,           // drip size, share of the float
   dripMax: 10_000_000n,      // 0.01 SOL
-  burnShare: 0.2,            // 20% of every refill goes to the burn tank
+  burnShare: 0,              // no buyback burns: every refill stays with the engine
   liquidityShare: 0.3,       // 30% of every refill goes into the token's own pool as liquidity
   liquidityMin: 200_000_000n, // 0.2 SOL before a liquidity add is worth it
   burnMin: 10_000_000n,      // the burn tank fires once it holds 0.01 SOL

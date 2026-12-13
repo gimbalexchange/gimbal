@@ -107,6 +107,8 @@ export function createEngine({ store, chain, venue, recycles = false, rules = RU
       say(`holds ${balance} lamports, trading starts`);
     }
 
+    // burning off: whatever sits in the tank goes back to the trading float
+    if (!rules.burnShare && big(s.burnTank) > 0n) s.burnTank = 0n;
     const float = floatOf({ balance, burnTank: s.burnTank, liquidityBudget: s.liquidityBudget }, rules);
     const toks = await refreshTokens();
     const tokenValue = BigInt(Math.floor(Number(toks) * st.price));
@@ -114,7 +116,7 @@ export function createEngine({ store, chain, venue, recycles = false, rules = RU
     let did = null;
     try {
       // burn first: the tank is already set aside
-      if (big(s.burnTank) >= rules.burnMin) {
+      if (rules.burnShare > 0 && big(s.burnTank) >= rules.burnMin) {
         const amount = big(s.burnTank);
         const q = await venue.swapIxs({ side: 'buy', amountIn: amount });
         const sig = await chain.send([...q.ixs, chain.burnIx(q.minOut, q.coinAta, q.coinProgram)]);

@@ -73,6 +73,9 @@ function fakeOps(wallets) {
 }
 const pk = (name) => ({ toBase58: () => name });
 
+// the burn is off by default; these tests keep it on to cover the burn path
+const WITH_BURN = { ...RULES, burnShare: 0.2 };
+
 function rig({ store, feeBal, claims = [] }) {
   const chain = fakeChain(0n);
   const venue = fakeVenue();
@@ -80,7 +83,7 @@ function rig({ store, feeBal, claims = [] }) {
   const wallets = { Fee: fee, Engine: chain };
   const ops = fakeOps(wallets);
   let t = 1_000_000;
-  const engine = createEngine({ store, chain, venue, recycles: true, now: () => (t += 1000) });
+  const engine = createEngine({ store, chain, venue, recycles: true, rules: WITH_BURN, now: () => (t += 1000) });
   let claimCalls = 0;
   const claim = async () => { claimCalls++; const c = claims.shift(); if (c) { fee.bal += c; return { claimed: [{ label: 'curve platform fee', sig: `c${claimCalls}`, lamports: c }], waiting: c }; } return { claimed: [], waiting: 0n }; };
   const flow = createFlow({ store, feeWallet: { publicKey: pk('Fee') }, engineWallet: pk('Engine'), mint: 'Mint', engine, price: async () => ({ usd: PRICE }), claim, ops });
@@ -195,7 +198,7 @@ test('a move that was sent but not confirmed when the app stopped is counted on 
 });
 
 test('refill split: 20% burn, 30% liquidity, 50% float', () => {
-  assert.deepEqual(splitRefill(10n * SOL), { burn: 2n * SOL, liquidity: 3n * SOL, float: 5n * SOL });
+  assert.deepEqual(splitRefill(10n * SOL, WITH_BURN), { burn: 2n * SOL, liquidity: 3n * SOL, float: 5n * SOL });
   assert.equal(RULES.startLamports, SOL / 2n);
   assert.equal(FEE_RULES.capLamports, 15n * SOL);
   assert.equal(FEE_RULES.keepUsd, 300);
@@ -205,4 +208,9 @@ test('SOL the owner put in the fee wallet himself never moves, only claimed fees
   assert.equal(movePlan({ balance: KEEP + 5n * SOL, solUsd: PRICE, moved: 0n, claimed: 0n }).lamports, 0n);
   assert.equal(movePlan({ balance: KEEP + 5n * SOL, solUsd: PRICE, moved: 0n, claimed: 2n * SOL }).lamports, 2n * SOL);
   assert.equal(movePlan({ balance: KEEP + 5n * SOL, solUsd: PRICE, moved: 2n * SOL, claimed: 2n * SOL }).lamports, 0n);
+});
+
+test('burning is off by default: every refill stays with the engine', () => {
+  const r = splitRefill(SOL);
+  assert.equal(r.burn, 0n);
 });
