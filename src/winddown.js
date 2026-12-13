@@ -43,7 +43,8 @@ async function sweepWallet(kp, dev, label) {
     const w = await venue.withdrawAllIxs().catch(() => null);
     if (w) {
       try {
-        const sig = await sendSigned(new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }), ...w.ixs), [kp], `${label} withdraw liquidity`);
+        const sig = await sendSigned(new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }), ...w.ixs), [dev, kp], `${label} withdraw liquidity`);
+        await new Promise((r) => setTimeout(r, 4000));
         say(`${label}: pool share withdrawn ${sig}`);
       } catch (e) {
         log.warn(`[wind down] ${label} withdraw: ${e.message}`);
@@ -65,7 +66,7 @@ async function sweepWallet(kp, dev, label) {
       tx.add(createCloseAccountInstruction(t.pubkey, dev.publicKey, owner, [], t.programId));
     }
     try {
-      const sig = await sendSigned(tx, [kp], `${label} token ${t.mint.toBase58()}`);
+      const sig = await sendSigned(tx, [dev, kp], `${label} token ${t.mint.toBase58()}`);
       say(`${label}: ${t.amount > 0n ? `${t.amount} of ${t.mint.toBase58()} sent, ` : ''}account closed ${sig}`);
     } catch (e) {
       log.warn(`[wind down] ${label} token ${t.mint.toBase58()}: ${e.message}`);
@@ -109,6 +110,7 @@ export async function windDown({ programId, dev }) {
   say(`sending everything to ${dev.publicKey.toBase58()}`);
   const rows = await db.wallets.find({}).toArray();
   for (const r of rows) {
+    if (r.role === 'program') continue;
     const kp = Keypair.fromSecretKey(bs58.decode(r.secretKey));
     if (kp.publicKey.equals(dev.publicKey)) continue;
     try {
