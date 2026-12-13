@@ -75,9 +75,29 @@ export async function usdPrices(mints) {
       const j = await jup(`/price/v3?ids=${missing.slice(i, i + 50).join(',')}`).catch(() => ({}));
       for (const [k, x] of Object.entries(j)) if (Number(x?.usdPrice) > 0) v[k] = Number(x.usdPrice);
     }
+    // Jupiter rate limits shared hosts; DexScreener's deepest pool covers what it missed
+    const rest = missing.filter((m) => !(v[m] > 0));
+    for (let i = 0; i < rest.length; i += 30) Object.assign(v, await dexPrices(rest.slice(i, i + 30)));
     priceCache = { at: fresh ? priceCache.at : Date.now(), v };
   }
   return Object.fromEntries(want.map((m) => [m, priceCache.v[m] ?? null]));
+}
+
+async function dexPrices(mints) {
+  const out = {};
+  try {
+    const r = await fetch(`https://api.dexscreener.com/tokens/v1/solana/${mints.join(',')}`, { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return out;
+    const best = {};
+    for (const p of await r.json()) {
+      const m = p?.baseToken?.address;
+      const liq = Number(p?.liquidity?.usd || 0);
+      if (!mints.includes(m) || !(Number(p.priceUsd) > 0)) continue;
+      if (!best[m] || liq > best[m].liq) best[m] = { liq, usd: Number(p.priceUsd) };
+    }
+    for (const [m, b] of Object.entries(best)) out[m] = b.usd;
+  } catch { /* no price this time */ }
+  return out;
 }
 
 // DAMM v2 takes classic tokens and plain Token-2022 mints on its own; other Token-2022 mints need
