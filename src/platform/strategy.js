@@ -23,7 +23,7 @@ export const RULES = Object.freeze({
   beatMax: 50_000_000n,      // 0.05 SOL largest beat
   beatOfFloat: 0.05,         // a beat is 5% of the float at most
   beatDailyBudget: 0.4,      // beats cost at most 40% of the float a day, after the creator fee that comes back
-  beatEveryMs: 1_000,        // every second when the budget allows it
+  beatEveryMs: 30_000,       // every 30 seconds at most
   txCostLamports: 6_000n,    // base fee plus a small priority fee, per transaction
   reserveLamports: 30_000_000n, // 0.03 SOL always kept for fees
   startLamports: LAMPORTS / 2n, // the engine trades once it holds 0.5 SOL; below that it only accumulates
