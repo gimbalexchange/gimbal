@@ -40,8 +40,10 @@ gives a program whose id check fails).
 
 ## Build and test
 ```
-# toolchain: agave 2.2.20 (cargo-build-sbf), anchor-cli 0.31.1
-anchor build                       # -> target/deploy/living_pool.so, target/idl/living_pool.json
+# toolchain: agave 4.3.0 (cargo-build-sbf, platform-tools v1.57), anchor-cli 0.31.1
+# mainnet only accepts sBPFv3 deployments (SIMD-0500), so build for v3:
+anchor build --no-idl -- --arch v3   # -> target/deploy/living_pool.so (ELF flags 0x3)
+anchor idl build -o target/idl/living_pool.json
 cp target/deploy/living_pool.so target/idl/living_pool.json artifacts/
 node tests/run.mjs                 # same as: anchor run test
 ```
