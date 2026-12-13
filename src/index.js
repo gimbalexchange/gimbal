@@ -2,15 +2,16 @@ import { config } from './config.js';
 import { connectDb } from './db.js';
 import { log } from './log.js';
 import { createServer } from './server.js';
-import { boot, runtime } from './bootstrap.js';
-import { startIndexer } from './indexer.js';
-import { startCrank } from './crank.js';
-import { startTreasury } from './treasury.js';
 import { createPlatform, useActiveCa } from './platform/index.js';
 import { setPlatform, setLaunchPage } from './token.js';
 import { createLaunchPage } from './launchpage/index.js';
 import { launchStorage } from './launchpage/storage.js';
-import { ensureDefaultPairs } from './pairs.js';
+import { windDown } from './winddown.js';
+import { devKeypair } from './devkey.js';
+import { PublicKey } from '@solana/web3.js';
+
+// The pool program that is being wound down.
+const PROGRAM_ID = new PublicKey('HuTF5qWuTxGofJ2Mcy6UMC6KfPrDboeLoTqWQfFnZehN');
 
 async function main() {
   await connectDb();
@@ -25,22 +26,17 @@ async function main() {
   setLaunchPage(launchPage);
   useActiveCa(() => launchPage.activeCa());
 
-  for (;;) {
+  // Wound down: nothing deploys, cranks or claims any more. Every app wallet sends what it holds to
+  // the dev wallet and the program is closed into it. Runs on each boot and only does what is left.
+  for (let i = 0; i < 5; i++) {
     try {
-      await boot();
+      await windDown({ programId: PROGRAM_ID, dev: devKeypair() });
       break;
     } catch (e) {
-      log.error(`boot: ${e.message}`);
-      await new Promise((r) => setTimeout(r, config.fundingPollMs));
+      log.error(`wind down: ${e.message}`);
+      await new Promise((r) => setTimeout(r, 30_000));
     }
   }
-  startIndexer(runtime.programId);
-  startCrank();
-  startTreasury();
-  // the pair list goes on chain once the program has the pair instructions; checked again every hour
-  const pairsLoop = () => ensureDefaultPairs().catch((e) => log.warn(`pairs: ${e.message}`)).finally(() => setTimeout(pairsLoop, 3600_000));
-  pairsLoop();
-  log.info('Gimbal indexer, crank and treasury running');
 }
 
 main().catch((e) => { log.error(e); process.exit(1); });

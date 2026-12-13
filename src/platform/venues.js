@@ -217,7 +217,30 @@ export function createCpmmVenue({ mint, owner, poolId = cpmmPoolId(new PublicKey
     return { ixs, lp, lpAta };
   }
 
-  return { kind: () => 'cpmm', state, swapIxs, applyLocal, liquidityIxs, poolId: id };
+  // Takes every LP token the owner holds back out of the pool, as SOL and coin.
+  async function withdrawAllIxs() {
+    const c = await load();
+    const d = c.rpcData, k = keysOf(c);
+    const lpAta = getAssociatedTokenAddressSync(k.lpMint, owner, false, TOKEN_PROGRAM_ID);
+    const bal = await withRpc((conn) => conn.getTokenAccountBalance(lpAta).catch(() => null), { label: 'lpBalance' });
+    const lp = BigInt(bal?.value?.amount || '0');
+    if (lp <= 0n) return null;
+    const coinMint = new PublicKey(c.mint);
+    const coinProgram = c.solIsA ? k.progB : k.progA;
+    const wsol = getAssociatedTokenAddressSync(WSOL, owner, false, TOKEN_PROGRAM_ID);
+    const coinAta = getAssociatedTokenAddressSync(coinMint, owner, false, coinProgram);
+    const ixs = [
+      createAssociatedTokenAccountIdempotentInstruction(owner, wsol, owner, WSOL),
+      createAssociatedTokenAccountIdempotentInstruction(owner, coinAta, owner, coinMint, coinProgram),
+      R.makeWithdrawCpmmInInstruction(k.program, owner, k.authority, new PublicKey(id), lpAta,
+        c.solIsA ? wsol : coinAta, c.solIsA ? coinAta : wsol, k.vaultA, k.vaultB, k.mintA, k.mintB, k.lpMint,
+        new BN(lp.toString()), new BN(0), new BN(0)),
+      createCloseAccountInstruction(wsol, owner, owner),
+    ];
+    return { ixs, lp };
+  }
+
+  return { kind: () => 'cpmm', state, swapIxs, applyLocal, liquidityIxs, withdrawAllIxs, poolId: id };
 }
 
 // The token's venue right now: the curve until its CPMM pool exists, the pool from then on.
