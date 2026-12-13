@@ -59,7 +59,7 @@ async function sweepWallet(kp, dev, label) {
       if (t.amount > 0n) {
         const to = getAssociatedTokenAddressSync(t.mint, dev.publicKey, true, t.programId);
         tx.add(
-          createAssociatedTokenAccountIdempotentInstruction(owner, to, dev.publicKey, t.mint, t.programId),
+          createAssociatedTokenAccountIdempotentInstruction(dev.publicKey, to, dev.publicKey, t.mint, t.programId),
           createTransferCheckedInstruction(t.pubkey, t.mint, to, owner, t.amount, t.decimals, [], t.programId),
         );
       }
