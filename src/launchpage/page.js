@@ -42,5 +42,5 @@ $('err').textContent='';$('in').classList.remove('hide');if(j.status)show(j.stat
 if(action!=='status'||j.error)$('log').textContent=(j.lines||[]).join('\\n')+(j.error?'\\n\\nSTOPPED: '+j.error:'');
 }).catch(function(e){document.querySelectorAll('button').forEach(function(y){y.disabled=false});$('log').textContent='request failed: '+e})}
 $('unlock').onclick=function(){pass=$('pass').value;call('status')};$('pass').onkeydown=function(e){if(e.key==='Enter')$('unlock').click()};
-document.querySelectorAll('[data-a]').forEach(function(b){b.onclick=function(){var a=b.dataset.a;call(a,a==='launch'?{confirm:$('confirm').value}:a==='claim'?{confirm:$('cconfirm').value}:{}).then(function(){if(a==='launch')$('confirm').value='';if(a==='claim')$('cconfirm').value='';if(a==='galena-delete')$('gconfirm').value=''})}});
+document.querySelectorAll('[data-a]').forEach(function(b){b.onclick=function(){var a=b.dataset.a;call(a,a==='launch'?{confirm:$('confirm').value}:a==='claim'?{confirm:$('cconfirm').value}:{}).then(function(){if(a==='launch')$('confirm').value='';if(a==='claim')$('cconfirm').value='';})}});
 </script></body></html>`;
