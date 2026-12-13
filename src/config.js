@@ -40,7 +40,7 @@ export const config = {
   deployBufferSol: num(env.DEPLOY_BUFFER_SOL, 0.05),
   maxDataLenFactor: num(env.MAX_DATA_LEN_FACTOR, 1.25), // programdata room for upgrades (ExtendProgram can add more later)
   writeChunkBytes: num(env.WRITE_CHUNK_BYTES, 900),
-  writeConcurrency: num(env.WRITE_CONCURRENCY, 16),
+  writeConcurrency: num(env.WRITE_CONCURRENCY, 6),
   priorityMicroLamports: num(env.PRIORITY_MICRO_LAMPORTS, 20000),
   slippageBps: num(env.TREASURY_SLIPPAGE_BPS, 300),
   // Gimbal's own token: engine clocks and fee flow (rules themselves are fixed in src/platform/strategy.js)

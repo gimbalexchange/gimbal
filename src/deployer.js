@@ -48,6 +48,15 @@ export const ix = {
     ],
     data: Buffer.concat([u32(2), u64(maxDataLen)]),
   }),
+  close: (account, recipient, authority) => new TransactionInstruction({
+    programId: LOADER_ID,
+    keys: [
+      { pubkey: account, isSigner: false, isWritable: true },
+      { pubkey: recipient, isSigner: false, isWritable: true },
+      { pubkey: authority, isSigner: true, isWritable: false },
+    ],
+    data: u32(5),
+  }),
 };
 
 export const programDataAddress = (programId) =>
@@ -105,6 +114,12 @@ export async function deployProgram({ payer, programKp, bufferKp, so }) {
 
   const cost = await deployCost(so.length);
   let bufInfo = await withRpc((c) => c.getAccountInfo(bufferKp.publicKey), { label: 'getBuffer' });
+  if (bufInfo && bufInfo.data.length !== BUFFER_META + so.length) {
+    // a buffer left from an earlier build of a different size: close it (its rent comes back) and start over
+    const sig = await send(new Transaction().add(priority(), ix.close(bufferKp.publicKey, payer.publicKey, payer.publicKey)), [payer], 'closeBuffer');
+    log.info(`closed old buffer ${bufferKp.publicKey.toBase58()} (${bufInfo.data.length - BUFFER_META} bytes), rent returned: ${sig}`);
+    bufInfo = null;
+  }
   if (!bufInfo) {
     const tx = new Transaction().add(
       priority(),
