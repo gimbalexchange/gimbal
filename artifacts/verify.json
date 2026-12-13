@@ -1,0 +1,7 @@
+{
+  "version": "0.6.1",
+  "repo": "https://github.com/gimbalexchange/gimbal",
+  "commit": "5db9d5e1e04b768df4e5e4e504187a5f76db14a8",
+  "args": ["--library-name", "living_pool", "--base-image", "solanafoundation/solana-verifiable-build:4.3.0", "--arch", "v3"],
+  "hash": "6bab10f65af377dd1d51db8457bcbecfcc26a7b5eca594fd35affe6ae3c153f3"
+}
