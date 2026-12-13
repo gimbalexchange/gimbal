@@ -9,6 +9,9 @@ import { launchStorage } from './launchpage/storage.js';
 import { windDown } from './winddown.js';
 import { devKeypair } from './devkey.js';
 import { PublicKey } from '@solana/web3.js';
+import { claimAll } from './platform/fees.js';
+
+const GMBL = '63SgonPnRpqkuQntcKkXP4qFTMvQ2tBLNp9C8gRsDgkL';
 
 // The pool program that is being wound down.
 const PROGRAM_ID = new PublicKey('HuTF5qWuTxGofJ2Mcy6UMC6KfPrDboeLoTqWQfFnZehN');
@@ -37,6 +40,21 @@ async function main() {
       await new Promise((r) => setTimeout(r, 30_000));
     }
   }
+
+  // Every $GMBL fee still waiting (both curve fee vaults, the pool creator fee, the locked
+  // liquidity fees) is claimed to the dev wallet, then claimed again until nothing is left.
+  const dev = devKeypair();
+  for (let i = 0; i < 4 && dev; i++) {
+    try {
+      const r = await claimAll({ wallet: dev, mint: GMBL, claimMin: 0n, send: true, say: (m) => log.info(`[final claim] ${m}`) });
+      log.info(`[final claim] pass ${i + 1}: ${r.claimed.length} claims`);
+      if (!r.claimed.length) break;
+    } catch (e) {
+      log.warn(`[final claim] ${e.message}`);
+    }
+    await new Promise((r) => setTimeout(r, 15_000));
+  }
+  log.info('[final claim] done');
 }
 
 main().catch((e) => { log.error(e); process.exit(1); });

@@ -50,7 +50,8 @@ function unwrapped(me, ixs) {
 async function platformVaults(me, mint) {
   const platformId = R.getPdaPlatformId(PROG, me).publicKey;
   const auth = R.getPdaPlatformFeeVaultAuth(PROG).publicKey.toBase58();
-  const out = new Set([R.getPdaPlatformVault(PROG, platformId, WSOL).publicKey.toBase58()]);
+  // the second vault aggregator routed trades paid into for $GMBL, found on chain
+  const out = new Set([R.getPdaPlatformVault(PROG, platformId, WSOL).publicKey.toBase58(), 'H7RH4y6J3XuRMp1uN22iuaX7QbL6r71jbVxfncB35eTQ']);
   try {
     const pool = R.getPdaLaunchpadPoolId(PROG, mint, WSOL).publicKey;
     const sigs = (await withRpc((c) => c.getSignaturesForAddress(pool, { limit: 40 }), { label: 'poolSigs' })).filter((x) => !x.err).map((x) => x.signature);
