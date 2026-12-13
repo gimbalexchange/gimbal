@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+!.env.example
+target/
+test-ledger/
+_to_delete/
+*.log
+.anchor/
+
+# local launch tool (runs on the PC, not on Railway)
+launch/node_modules/
+launch/backups/
+launch/.env

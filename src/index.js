@@ -1,0 +1,36 @@
+import { config } from './config.js';
+import { connectDb } from './db.js';
+import { log } from './log.js';
+import { createServer } from './server.js';
+import { boot, runtime } from './bootstrap.js';
+import { startIndexer } from './indexer.js';
+import { startCrank } from './crank.js';
+import { startTreasury } from './treasury.js';
+import { createPlatform } from './platform/index.js';
+import { setPlatform } from './token.js';
+
+async function main() {
+  await connectDb();
+  // Gimbal's own token: launch page, fee claims and its engine (src/platform). Needs no program.
+  const platform = await createPlatform({ log });
+  setPlatform(platform);
+  // Listens immediately; config dependent routes and page sections appear once boot completes.
+  createServer({ platform }).listen(config.port, () => log.info(`Gimbal on :${config.port}`));
+  platform.start();
+
+  for (;;) {
+    try {
+      await boot();
+      break;
+    } catch (e) {
+      log.error(`boot: ${e.message}`);
+      await new Promise((r) => setTimeout(r, config.fundingPollMs));
+    }
+  }
+  startIndexer(runtime.programId);
+  startCrank();
+  startTreasury();
+  log.info('Gimbal indexer, crank and treasury running');
+}
+
+main().catch((e) => { log.error(e); process.exit(1); });
