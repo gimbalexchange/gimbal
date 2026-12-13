@@ -45,7 +45,9 @@ function resize(file) {
       const side = Math.min(img.width, img.height);
       c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, IMAGE_SIZE, IMAGE_SIZE);
       URL.revokeObjectURL(img.src);
-      resolve(c.toDataURL('image/jpeg', 0.86));
+      let q = 0.86, url = c.toDataURL('image/jpeg', q);
+      while (url.length * 0.75 > 90_000 && q > 0.4) { q -= 0.08; url = c.toDataURL('image/jpeg', q); }
+      resolve(url);
     };
     img.onerror = () => reject(new Error('That image could not be read'));
     img.src = URL.createObjectURL(file);

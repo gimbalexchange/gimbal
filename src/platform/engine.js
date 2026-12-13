@@ -227,19 +227,28 @@ export function createEngine({ store, chain, venue, recycles = false, rules = RU
   // Before the token bonds there is no pool, so the budget waits.
   async function liquidityStep(s) {
     if (venue.kind() !== 'cpmm' || !venue.liquidityIxs) return;
-    const budget = big(s.liquidityBudget);
+    const RESERVE = 50_000_000n; // fees, rent and wrap headroom stay in the wallet
+    let budget = big(s.liquidityBudget);
     if (budget < rules.liquidityMin) return;
+    const spare = big(await chain.balance()) - RESERVE;
+    if (spare < budget) budget = spare;
+    if (budget < rules.liquidityMin) { s.liquidityBudget = 0n; return; }
+    // the budget is spent once, whatever happens, so a failed deposit never repeats the buy
+    s.liquidityBudget = 0n;
+    await save(s);
     const half = budget / 2n;
     const before = await refreshTokens(true);
     const r = await swap('buy', half);
     const got = (await refreshTokens(true)) - before;
     const coin = got > 0n ? got : r.minOut;
-    const q = await venue.liquidityIxs({ tokens: coin, lamports: budget - half });
+    const left = big(await chain.balance()) - RESERVE;
+    const lamports = budget - half < left ? budget - half : left;
+    if (lamports <= 0n) return;
+    const q = await venue.liquidityIxs({ tokens: coin, lamports });
     const sig = await chain.send(q.ixs);
-    s.liquidityBudget = 0n;
-    await record('liquidity', sig, budget, coin);
-    await bump((t) => { t.liquidityAdds++; t.liquidity = big(t.liquidity) + budget; traded(t, half); });
-    say(`added ${budget} lamports of liquidity`);
+    await record('liquidity', sig, half + lamports, coin);
+    await bump((t) => { t.liquidityAdds++; t.liquidity = big(t.liquidity) + half + lamports; traded(t, half); });
+    say(`added ${half + lamports} lamports of liquidity`);
     s.lastBalance = big(await chain.balance());
     await refreshTokens(true);
   }

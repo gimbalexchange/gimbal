@@ -54,10 +54,21 @@ export function dataItem(data, contentType) {
   return { raw, id: crypto.createHash('sha256').update(sig).digest('base64url') };
 }
 
+const ENDPOINTS = [UPLOAD_URL, 'https://turbo.ardrive.io/v1/tx'];
+
 export async function upload(data, contentType) {
   if (data.length > MAX_UPLOAD_BYTES) throw Object.assign(new Error('file too large'), { status: 413 });
-  const item = dataItem(data, contentType);
-  const res = await fetch(UPLOAD_URL, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: item.raw });
-  if (!res.ok) throw Object.assign(new Error(`upload failed (${res.status})`), { status: 502 });
-  return GATEWAY + item.id;
+  let last = '';
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const item = dataItem(data, contentType);
+    const url = ENDPOINTS[attempt % ENDPOINTS.length];
+    try {
+      const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: item.raw, signal: AbortSignal.timeout(20_000) });
+      if (res.ok) return GATEWAY + item.id;
+      last = `${res.status} ${(await res.text().catch(() => '')).slice(0, 200)}`;
+    } catch (e) { last = e.message; }
+    console.warn(`[upload] ${url} attempt ${attempt + 1} failed: ${last}`);
+    await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+  }
+  throw Object.assign(new Error('upload failed, try again'), { status: 502 });
 }
