@@ -1,7 +1,7 @@
 import express from 'express';
 import anchor from '@coral-xyz/anchor';
 import { PublicKey, Transaction, ComputeBudgetProgram, Keypair } from '@solana/web3.js';
-import { getAssociatedTokenAddressSync, createAssociatedTokenAccountIdempotentInstruction } from '@solana/spl-token';
+import { getAssociatedTokenAddressSync, createAssociatedTokenAccountIdempotentInstruction, TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from '@solana/spl-token';
 import { config, acct, txLink } from './config.js';
 import { getState } from './db.js';
 import { withRpc, sendSigned } from './rpc.js';
@@ -14,6 +14,7 @@ import {
 } from './market.js';
 import { upload, MAX_UPLOAD_BYTES } from './upload.js';
 import { platformToken } from './token.js';
+import { listPairs, pairFor } from './pairs.js';
 
 const { BN } = anchor;
 const camel = (s) => s.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());
@@ -41,6 +42,7 @@ function argsFor(name, values) {
   });
 }
 
+const acctPair = (m) => ({ quoteMintLink: acct(m).explorer });
 const pk = (v, name) => { try { return new PublicKey(v); } catch { throw fail(`invalid ${name}`); } };
 const amt = (v, name) => { if (!/^\d+$/.test(String(v ?? ''))) throw fail(`invalid ${name}`); return new BN(String(v)); };
 const slippage = (v) => BigInt(Math.min(Math.max(Number(v ?? 500), 0), 5000));
@@ -59,6 +61,34 @@ async function buyInstructions(program, user, mint, creator, solIn, minTokensOut
   const accounts = pickAccounts('buy', poolCandidates(runtime.programId, mint, user, { creator }));
   const ixn = await program.methods.buy(...argsFor('buy', { solIn, minTokensOut })).accountsPartial(accounts).instruction();
   return [createAssociatedTokenAccountIdempotentInstruction(user, getAssociatedTokenAddressSync(mint, user, true), user, mint), ixn];
+}
+
+const DEFAULT_KEY = PublicKey.default.toBase58();
+const quoteMintOfPool = (p) => (p.quoteMint && p.quoteMint.toBase58() !== DEFAULT_KEY ? p.quoteMint.toBase58() : null);
+
+// Accounts for a coin launched against a quote token.
+function pairCandidates(mint, user, pair) {
+  const m = new PublicKey(mint);
+  const q = new PublicKey(pair.quoteMint);
+  const qp = new PublicKey(pair.quoteProgram);
+  const base = poolCandidates(runtime.programId, m, user);
+  return {
+    ...base,
+    pair: new PublicKey(pair.address),
+    quoteMint: q,
+    quoteProgram: qp,
+    quoteVault: getAssociatedTokenAddressSync(q, base.pool, true, qp),
+    userQuote: user ? getAssociatedTokenAddressSync(q, new PublicKey(user), true, qp) : null,
+  };
+}
+
+async function pairBuyInstructions(program, user, mint, pair, quoteIn, minTokensOut) {
+  const c = pairCandidates(mint, user, pair);
+  const ixn = await program.methods.buyPair(quoteIn, minTokensOut).accountsPartial(pickAccounts('buy_pair', c)).instruction();
+  return [
+    createAssociatedTokenAccountIdempotentInstruction(user, getAssociatedTokenAddressSync(new PublicKey(mint), user, true), user, new PublicKey(mint)),
+    ixn,
+  ];
 }
 
 export function apiRouter({ platform = null } = {}) {
@@ -128,6 +158,14 @@ export function apiRouter({ platform = null } = {}) {
   api.get('/coins/:mint/candles', route(async (req) => getCandles(req.params.mint, req.query.interval)));
   api.get('/stats', route(() => getStats()));
 
+  // Quote tokens a coin can launch against besides SOL.
+  api.get('/pairs', route(async () => ({
+    pairs: (await listPairs()).map((p) => ({
+      quoteMint: p.quoteMint, symbol: p.symbol, name: p.name, icon: p.icon, decimals: p.decimals,
+      ...(p.usd ? { usd: p.usd } : {}), ...acctPair(p.quoteMint),
+    })),
+  })));
+
   // Output amount only; the fee is returned with the transaction itself.
   api.get('/coins/:mint/quote', route(async (req) => {
     const mint = pk(req.params.mint, 'mint');
@@ -146,6 +184,13 @@ export function apiRouter({ platform = null } = {}) {
       const ata = getAssociatedTokenAddressSync(pk(req.query.mint, 'mint'), owner, true);
       const bal = await withRpc((c) => c.getTokenAccountBalance(ata, config.commitment).catch(() => null), { label: 'tokenBalance' });
       out.tokens = bal?.value?.amount ?? '0';
+    }
+    if (req.query.quote) {
+      const pair = await pairFor(String(req.query.quote));
+      if (!pair) throw fail('unknown pair');
+      const ata = getAssociatedTokenAddressSync(new PublicKey(pair.quoteMint), owner, true, new PublicKey(pair.quoteProgram));
+      const bal = await withRpc((c) => c.getTokenAccountBalance(ata, config.commitment).catch(() => null), { label: 'quoteBalance' });
+      out.quote = bal?.value?.amount ?? '0';
     }
     return out;
   }));
@@ -186,21 +231,32 @@ export function apiRouter({ platform = null } = {}) {
     const program = getProgram(runtime.programId);
     const mintKp = Keypair.generate();
     await backupOnly(`mint:${mintKp.publicKey.toBase58()}`, mintKp);
-    const accounts = pickAccounts('create_coin', poolCandidates(runtime.programId, mintKp.publicKey, user));
-    const ixn = await program.methods.createCoin(...argsFor('create_coin', { name, symbol, uri })).accountsPartial(accounts).instruction();
+    const quoteMint = b.quoteMint && b.quoteMint !== 'SOL' ? pk(b.quoteMint, 'quoteMint').toBase58() : null;
+    const pair = quoteMint ? await pairFor(quoteMint) : null;
+    if (quoteMint && (!pair || !pair.enabled)) throw fail('this pair is not available');
+    const cfg = await programConfig();
+    let ixn;
+    if (pair) {
+      const c = pairCandidates(mintKp.publicKey, user, pair);
+      ixn = await program.methods.createCoinPair(name, symbol, uri).accountsPartial(pickAccounts('create_coin_pair', { ...c, creator: user })).instruction();
+    } else {
+      const accounts = pickAccounts('create_coin', poolCandidates(runtime.programId, mintKp.publicKey, user));
+      ixn = await program.methods.createCoin(...argsFor('create_coin', { name, symbol, uri })).accountsPartial(accounts).instruction();
+    }
     const tx = new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: 600000 }), ixn);
 
     const out = {};
     if (b.solIn !== undefined && b.solIn !== '0') {
       const solIn = BigInt(amt(b.solIn, 'solIn').toString());
-      const cfg = await programConfig();
-      const curve = { virtualSol: cfg.initialVirtualSol, virtualToken: cfg.initialVirtualToken, realToken: cfg.curveTokenSupply };
+      const curve = { virtualSol: pair ? pair.initialVirtualQuote : cfg.initialVirtualSol, virtualToken: cfg.initialVirtualToken, realToken: cfg.curveTokenSupply };
       const q = quoteBuy(curve, solIn, BigInt(cfg.feeBps));
       const minOut = minAfter(q.out, slippage(b.slippageBps));
-      tx.add(...await buyInstructions(program, user, mintKp.publicKey, user, new BN(solIn.toString()), minOut));
+      if (pair) tx.add(...await pairBuyInstructions(program, user, mintKp.publicKey, pair, new BN(solIn.toString()), minOut));
+      else tx.add(...await buyInstructions(program, user, mintKp.publicKey, user, new BN(solIn.toString()), minOut));
       Object.assign(out, { solIn: solIn.toString(), quoteTokensOut: q.out.toString(), minTokensOut: minOut.toString(), feeLamports: q.fee.toString() });
     }
-    const mintSigner = ixAccountNames('create_coin').some((a) => a.name === 'mint' && a.signer);
+    if (pair) out.quote = { mint: pair.quoteMint, symbol: pair.symbol, decimals: pair.decimals };
+    const mintSigner = ixAccountNames(pair ? 'create_coin_pair' : 'create_coin').some((a) => a.name === 'mint' && a.signer);
     return { ...(await finalize(tx, user, mintSigner ? [mintKp] : [])), ...out, mint: mintKp.publicKey.toBase58(), mintLink: acct(mintKp.publicKey.toBase58()).explorer };
   }));
 
@@ -214,9 +270,14 @@ export function apiRouter({ platform = null } = {}) {
     const q = quoteBuy(asReserves(p), BigInt(solIn.toString()), BigInt((await programConfig()).feeBps));
     const minOut = b.minTokensOut !== undefined ? amt(b.minTokensOut, 'minTokensOut') : minAfter(q.out, slippage(b.slippageBps));
     const program = getProgram(runtime.programId);
+    const qm = quoteMintOfPool(p);
+    const pair = qm ? await pairFor(qm) : null;
+    if (qm && !pair) throw fail('pair not found');
     const tx = new Transaction().add(
       ComputeBudgetProgram.setComputeUnitLimit({ units: 400000 }),
-      ...await buyInstructions(program, user, mint, p.creator, solIn, minOut),
+      ...(pair
+        ? await pairBuyInstructions(program, user, mint, pair, solIn, minOut)
+        : await buyInstructions(program, user, mint, p.creator, solIn, minOut)),
     );
     return { ...(await finalize(tx, user)), quoteTokensOut: q.out.toString(), minTokensOut: minOut.toString(), feeLamports: q.fee.toString() };
   }));
@@ -231,9 +292,21 @@ export function apiRouter({ platform = null } = {}) {
     const q = quoteSell(asReserves(p), BigInt(tokensIn.toString()), BigInt((await programConfig()).feeBps));
     const minOut = b.minSolOut !== undefined ? amt(b.minSolOut, 'minSolOut') : minAfter(q.out, slippage(b.slippageBps));
     const program = getProgram(runtime.programId);
-    const accounts = pickAccounts('sell', poolCandidates(runtime.programId, mint, user, { creator: p.creator }));
-    const ixn = await program.methods.sell(...argsFor('sell', { tokensIn, minSolOut: minOut })).accountsPartial(accounts).instruction();
-    const tx = new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: 400000 }), ixn);
+    const qm = quoteMintOfPool(p);
+    const pair = qm ? await pairFor(qm) : null;
+    if (qm && !pair) throw fail('pair not found');
+    let ixn;
+    const pre = [];
+    if (pair) {
+      const c = pairCandidates(mint, user, pair);
+      // the seller's quote account may not exist yet
+      pre.push(createAssociatedTokenAccountIdempotentInstruction(user, c.userQuote, user, c.quoteMint, c.quoteProgram));
+      ixn = await program.methods.sellPair(tokensIn, minOut).accountsPartial(pickAccounts('sell_pair', c)).instruction();
+    } else {
+      const accounts = pickAccounts('sell', poolCandidates(runtime.programId, mint, user, { creator: p.creator }));
+      ixn = await program.methods.sell(...argsFor('sell', { tokensIn, minSolOut: minOut })).accountsPartial(accounts).instruction();
+    }
+    const tx = new Transaction().add(ComputeBudgetProgram.setComputeUnitLimit({ units: 400000 }), ...pre, ixn);
     return { ...(await finalize(tx, user)), quoteSolOut: q.out.toString(), minSolOut: minOut.toString(), feeLamports: q.fee.toString() };
   }));
 

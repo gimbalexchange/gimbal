@@ -28,4 +28,10 @@ pub enum LpError {
     InvalidString,
     #[msg("raydium split not pending")]
     RaydiumNotPending,
+    #[msg("instruction does not match the pool's pair")]
+    WrongPair,
+    #[msg("pair is not enabled")]
+    PairDisabled,
+    #[msg("invalid token account")]
+    BadTokenAccount,
 }

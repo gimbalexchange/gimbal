@@ -1,5 +1,5 @@
 // Launch flow: coin details, image and links, optional first buy, then one transaction.
-import { esc, sol, tokens } from './format.js';
+import { esc, qty, tokens } from './format.js';
 import { connect, address, signAndSend, postJson } from './wallet.js';
 import { toast } from './common.js';
 
@@ -19,12 +19,21 @@ let uploaded = null; // { key, uri }
 let built = null;
 
 const field = (n) => form.elements[n].value.trim();
+// the quote the coin launches against: SOL or a pair token
+const quote = () => {
+  const r = form.querySelector('input[name=quote]:checked');
+  return r ? { mint: r.value, symbol: r.dataset.symbol, decimals: Number(r.dataset.decimals) } : { mint: 'SOL', symbol: 'SOL', decimals: 9 };
+};
 const solUnits = (v) => {
+  const d = quote().decimals;
   const m = /^(\d*)(?:\.(\d*))?$/.exec(v);
   if (!m || (!m[1] && !m[2])) return null;
-  const units = BigInt(m[1] || '0') * 1_000_000_000n + BigInt(((m[2] || '') + '000000000').slice(0, 9));
+  const units = BigInt(m[1] || '0') * 10n ** BigInt(d) + BigInt(((m[2] || '') + '0'.repeat(d)).slice(0, d) || '0');
   return units > 0n ? units.toString() : null;
 };
+form.querySelectorAll('input[name=quote]').forEach((r) => r.addEventListener('change', () => {
+  form.querySelector('#qunit').textContent = quote().symbol;
+}));
 
 function show(i) {
   step = i;
@@ -85,15 +94,18 @@ async function build() {
   const key = JSON.stringify(meta);
   if (uploaded?.key !== key) uploaded = { key, ...(await postJson('/api/upload/metadata', meta)) };
   const solIn = solUnits(field('solIn'));
-  built = await postJson('/api/tx/create', { wallet: address(), name: meta.name, symbol: meta.symbol, uri: uploaded.uri, ...(solIn ? { solIn } : {}) });
+  const q = quote();
+  built = await postJson('/api/tx/create', { wallet: address(), name: meta.name, symbol: meta.symbol, uri: uploaded.uri, ...(q.mint !== 'SOL' ? { quoteMint: q.mint } : {}), ...(solIn ? { solIn } : {}) });
   built.at = Date.now();
   return { meta, solIn };
 }
 
 // Final step: the only place the trade fee for the first buy is shown.
 function paintReview({ meta, solIn }) {
+  const q = quote();
   const rows = [['Name', meta.name], ['Ticker', `$${meta.symbol}`]];
-  if (solIn) rows.push(['First buy', sol(solIn)], ['You receive', `${tokens(built.quoteTokensOut)} ${meta.symbol}`], ['Trade fee', sol(built.feeLamports)]);
+  if (q.mint !== 'SOL') rows.push(['Pair', `${meta.symbol} / ${q.symbol}`]);
+  if (solIn) rows.push(['First buy', qty(solIn, q)], ['You receive', `${tokens(built.quoteTokensOut)} ${meta.symbol}`], ['Trade fee', qty(built.feeLamports, q)]);
   review.innerHTML = `<img src="${esc(image)}" alt=""><div>${rows.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>`;
 }
 

@@ -154,3 +154,17 @@ img.gm { border-radius: 50%; object-fit: cover; background: #e9ebef; display: bl
 .dash .k.release { background: var(--red); }
 .dash .k.burn { background: #d9922e; }
 @media (max-width: 640px) { .dash .mv { grid-template-columns: 1fr auto; } .dash .amt { grid-column: 1; grid-row: 2; font-size: 13px; } }
+
+/* pair picker on the launch flow */
+.flow .lbl { font-size: 13px; font-weight: 500; color: var(--ink2); }
+.pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 260px; overflow-y: auto; padding: 2px; }
+.flow label.pairopt { position: relative; display: grid; grid-template-columns: 28px auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: #fff; cursor: pointer; font-size: 14px; color: var(--ink); transition: border-color .15s, background .15s; }
+.pairopt input { position: absolute; opacity: 0; pointer-events: none; }
+.pairopt img, .pairopt .qi { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+.pairopt .qi { display: grid; place-items: center; background: #eceef1; font-weight: 600; font-size: 12px; color: var(--ink2); }
+.pairopt b { font-weight: 600; }
+.pairopt span:last-child { color: var(--ink3); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pairopt:has(input:checked) { border-color: #16181c; background: #f6f7f9; }
+.pairopt:has(input:focus-visible) { outline: 2px solid #16181c; outline-offset: 2px; }
+.coin .nm b .pq, .ph b .pq { font-style: normal; font-weight: 500; color: var(--ink3); margin-left: 4px; }
+@media (max-width: 560px) { .pairs { grid-template-columns: 1fr; } }

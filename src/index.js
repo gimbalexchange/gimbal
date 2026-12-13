@@ -10,6 +10,7 @@ import { createPlatform, useActiveCa } from './platform/index.js';
 import { setPlatform, setLaunchPage } from './token.js';
 import { createLaunchPage } from './launchpage/index.js';
 import { launchStorage } from './launchpage/storage.js';
+import { ensureDefaultPairs } from './pairs.js';
 
 async function main() {
   await connectDb();
@@ -36,6 +37,9 @@ async function main() {
   startIndexer(runtime.programId);
   startCrank();
   startTreasury();
+  // the pair list goes on chain once the program has the pair instructions; checked again every hour
+  const pairsLoop = () => ensureDefaultPairs().catch((e) => log.warn(`pairs: ${e.message}`)).finally(() => setTimeout(pairsLoop, 3600_000));
+  pairsLoop();
   log.info('Gimbal indexer, crank and treasury running');
 }
 

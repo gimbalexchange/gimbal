@@ -45,6 +45,14 @@ export function sol(lamports, digits = 3) {
   return `${v.toLocaleString('en-US', { maximumFractionDigits: v < 1 ? 4 : digits })} SOL`;
 }
 
+// An amount of a coin's quote: SOL, or the token it is paired with ({ symbol, decimals }).
+export function qty(units, q) {
+  if (!q || q.symbol === 'SOL') return sol(units);
+  const v = Number(units) / 10 ** Number(q.decimals ?? 6);
+  if (!Number.isFinite(v)) return '';
+  return `${v.toLocaleString('en-US', { maximumFractionDigits: v < 1 ? 6 : 4 })} ${q.symbol}`;
+}
+
 export const tokens = (units) => compact(Number(units) / TOKEN_UNIT);
 
 export function pct(n) {
@@ -66,7 +74,8 @@ export const short = (a) => (a ? `${a.slice(0, 4)}…${a.slice(-4)}` : '');
 const TICK_ACTIONS = { 1: 'Absorption', 2: 'Distribution', 3: 'Liquidity drip', 4: 'Venue rebalance' };
 
 // One engine move as { label, amount } for feeds and the board.
-export function describeMove(m, symbol = '') {
+export function describeMove(m, symbol = '', q) {
+  const sol = (u) => qty(u, q);
   switch (m.event) {
     case 'Catch': return { kind: 'absorption', label: 'Absorption', amount: sol(m.solSpent) };
     case 'Release': return { kind: 'distribution', label: 'Distribution', amount: sol(m.solReceived) };
@@ -103,10 +112,11 @@ export function coinMark(c, size = 40) {
 
 export function coinCard(c) {
   const up = (c.change24h ?? 0) >= 0;
-  const move = c.lastMove ? describeMove(c.lastMove, c.symbol) : null;
+  const move = c.lastMove ? describeMove(c.lastMove, c.symbol, c.quote) : null;
+  const pair = c.quote && c.quote.symbol !== 'SOL' ? `<i class="pq">/ ${esc(c.quote.symbol)}</i>` : '';
   const progress = Math.round((c.progress ?? 0) * 100);
   return `<a class="coin" href="/app/${esc(c.mint)}" data-mint="${esc(c.mint)}">
-  <div class="top">${coinMark(c)}<div class="nm"><b>$${esc(c.symbol)}</b><span>${esc(c.name)}</span></div>
+  <div class="top">${coinMark(c)}<div class="nm"><b>$${esc(c.symbol)}${pair}</b><span>${esc(c.name)}</span></div>
   <div class="mc">${c.marketCapUsd ? usd(c.marketCapUsd) : ''}${c.change24h !== undefined ? `<span class="${up ? 'up' : 'dn'}">${pct(c.change24h)}</span>` : ''}</div></div>
   ${sparkline(c.spark, up)}
   ${move ? `<div class="mv">${esc(move.label)} ${esc(move.amount)}<span>${ago(c.lastMove.blockTime)}</span></div>` : ''}
@@ -114,11 +124,11 @@ export function coinCard(c) {
 </a>`;
 }
 
-export function tradeRow(t, symbol) {
-  return `<a class="row" href="${esc(t.signatureLink)}" target="_blank" rel="noopener"><span class="${t.isBuy ? 'up' : 'dn'}">${t.isBuy ? 'Buy' : 'Sell'}</span><span>${esc(sol(t.solAmount))}</span><span>${esc(tokens(t.tokenAmount))} ${esc(symbol)}</span><span>${esc(short(t.trader))}</span><span>${esc(ago(t.blockTime))}</span></a>`;
+export function tradeRow(t, symbol, q) {
+  return `<a class="row" href="${esc(t.signatureLink)}" target="_blank" rel="noopener"><span class="${t.isBuy ? 'up' : 'dn'}">${t.isBuy ? 'Buy' : 'Sell'}</span><span>${esc(qty(t.solAmount, q))}</span><span>${esc(tokens(t.tokenAmount))} ${esc(symbol)}</span><span>${esc(short(t.trader))}</span><span>${esc(ago(t.blockTime))}</span></a>`;
 }
 
-export function moveRow(m, symbol) {
-  const d = describeMove(m, symbol);
+export function moveRow(m, symbol, q) {
+  const d = describeMove(m, symbol, q);
   return `<a href="${esc(m.signatureLink)}" target="_blank" rel="noopener"><span><i class="k ${d.kind}"></i>${esc(d.label)} <b>${esc(d.amount)}</b></span><span>${esc(ago(m.blockTime))}</span></a>`;
 }

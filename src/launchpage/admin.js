@@ -106,6 +106,23 @@ export function makeAdmin({ store, creds, wallet, conn, bases, fetch = globalThi
         say('Submitted for verification. Solscan shows it as verified once the rebuild matches.');
         break;
       }
+      case 'add-pair': {
+        // a new quote token coins can launch against, priced like the SOL curve at today's prices
+        const mint = String(body.mint || '').trim();
+        if (!mint) throw new Error('paste the token mint');
+        const { addPair } = await import('../pairs.js');
+        const r = await addPair(mint);
+        say('Pair added for ' + mint + ': https://solscan.io/tx/' + r.signature);
+        say('Start depth ' + r.initialVirtualQuote + ' and graduation at ' + r.settleTarget + ' (base units of the token).');
+        break;
+      }
+      case 'pairs': {
+        const { listPairs } = await import('../pairs.js');
+        const rows = await listPairs({ all: true });
+        if (!rows.length) say('No pairs yet.');
+        for (const p of rows) say((p.enabled ? 'on   ' : 'off  ') + p.symbol + '  ' + p.quoteMint + '  coins ' + p.coinsCreated);
+        break;
+      }
       default: throw new Error('unknown action');
     }
     return lines;

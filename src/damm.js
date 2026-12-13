@@ -32,10 +32,11 @@ export const cpmm = {
 
 // Accounts for settle / engine_tick. dammConfig comes from our on-chain Config;
 // the position NFT mint is our program's PDA ["position_nft", mint].
-export function settleCandidates(mint, positionNftMint, dammConfig) {
+export function settleCandidates(mint, positionNftMint, dammConfig, quoteMint = NATIVE_MINT) {
   const m = new PublicKey(mint);
+  const q = new PublicKey(quoteMint);
   const nft = new PublicKey(positionNftMint);
-  const dammPool = damm.pool(new PublicKey(dammConfig), m, NATIVE_MINT);
+  const dammPool = damm.pool(new PublicKey(dammConfig), m, q);
   return {
     dammConfig: new PublicKey(dammConfig),
     dammProgram: P,
@@ -46,7 +47,7 @@ export function settleCandidates(mint, positionNftMint, dammConfig) {
     positionNftMint: nft,
     positionNftAccount: damm.positionNftAccount(nft),
     dammTokenAVault: damm.tokenVault(m, dammPool),
-    dammTokenBVault: damm.tokenVault(NATIVE_MINT, dammPool),
+    dammTokenBVault: damm.tokenVault(q, dammPool),
     wsolMint: NATIVE_MINT,
     token2022Program: TOKEN_2022_PROGRAM_ID,
   };

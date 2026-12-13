@@ -4,15 +4,19 @@ import { db } from './db.js';
 import { withRpc } from './rpc.js';
 import { log } from './log.js';
 import { getProgram, pdas, pickAccounts, poolCandidates, plain, eventParser } from './program.js';
-import { settleCandidates, cpmm } from './damm.js';
+import { settleCandidates, cpmm, damm } from './damm.js';
+const DAMM_V2_PROGRAM = damm.programId;
 import { getAssociatedTokenAddressSync, createAssociatedTokenAccountIdempotentInstruction, NATIVE_MINT } from '@solana/spl-token';
 import { sendSigned } from './send.js';
 import { runtime } from './bootstrap.js';
+import { pairFor, tokenBadge } from './pairs.js';
+
+const DEFAULT_KEY = PublicKey.default.toBase58();
 
 const camel = (s) => s.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());
 
 // Builds and sends one permissionless instruction (settle / engine_tick) signed by the crank wallet.
-async function crankIx(name, mint, pool, cfg) {
+async function crankIx(name, mint, pool, cfg, pair = null) {
   const programId = runtime.programId;
   const program = getProgram(programId);
   const crank = runtime.wallets.crank;
@@ -20,10 +24,19 @@ async function crankIx(name, mint, pool, cfg) {
   const p = plain(pool);
   const cands = {
     ...base,
-    ...settleCandidates(mint, base.positionNftMint, cfg.dammConfig),
+    ...settleCandidates(mint, base.positionNftMint, cfg.dammConfig, pair ? new PublicKey(pair.quoteMint) : undefined),
     payer: crank.publicKey,
     caller: crank.publicKey,
   };
+  if (pair) {
+    const q = new PublicKey(pair.quoteMint);
+    const qp = new PublicKey(pair.quoteProgram);
+    Object.assign(cands, {
+      pair: new PublicKey(pair.address), quoteMint: q, quoteProgram: qp,
+      quoteVault: getAssociatedTokenAddressSync(q, base.pool, true, qp),
+      settleQuote: getAssociatedTokenAddressSync(q, base.solVault, true, qp),
+    });
+  }
   // after settle, the pool account records the real DAMM addresses
   if (p.dammPool && p.dammPool !== PublicKey.default.toBase58()) cands.dammPool = new PublicKey(p.dammPool);
   if (p.dammPosition && p.dammPosition !== PublicKey.default.toBase58()) cands.dammPosition = new PublicKey(p.dammPosition);
@@ -36,6 +49,15 @@ async function crankIx(name, mint, pool, cfg) {
       createAssociatedTokenAccountIdempotentInstruction(crank.publicKey, base.settleToken, base.solVault, m),
       createAssociatedTokenAccountIdempotentInstruction(crank.publicKey, base.settleWsol, base.solVault, NATIVE_MINT),
     );
+  }
+  if (name === 'settle_pair') {
+    pre.push(
+      createAssociatedTokenAccountIdempotentInstruction(crank.publicKey, base.settleToken, base.solVault, m),
+      createAssociatedTokenAccountIdempotentInstruction(crank.publicKey, cands.settleQuote, base.solVault, cands.quoteMint, cands.quoteProgram),
+    );
+    // a quote DAMM only takes with a token badge: [unused slot for the coin, badge for the quote]
+    const badge = await tokenBadge(pair.quoteMint);
+    if (badge) remaining = [{ pubkey: DAMM_V2_PROGRAM, isSigner: false, isWritable: false }, { pubkey: badge, isSigner: false, isWritable: false }];
   }
   const hasRaydium = p.raydiumPool && p.raydiumPool !== PublicKey.default.toBase58();
   if (name === 'settle_raydium') {
@@ -75,7 +97,7 @@ async function crankIx(name, mint, pool, cfg) {
     const line = (sim.value.logs || []).find((l) => /AnchorError|Error Code|failed:/.test(l)) || '';
     throw new Error(`${name} simulation: ${JSON.stringify(sim.value.err)} ${line}`);
   }
-  if (name === 'engine_tick') {
+  if (name === 'engine_tick' || name === 'engine_tick_pair') {
     const tick = [...eventParser().parseLogs(sim.value.logs || [])].find((e) => /^engineTick$/i.test(e.name));
     if (tick && Number(tick.data.action) === 0 && BigInt(tick.data.feesClaimed.toString()) === 0n) return null;
   }
@@ -96,6 +118,23 @@ export async function crankOnce() {
     const mint = account.mint.toBase58();
     const phase = phaseOf(account);
     try {
+      const qm = account.quoteMint && account.quoteMint.toBase58() !== DEFAULT_KEY ? account.quoteMint.toBase58() : null;
+      if (qm) {
+        const pair = await pairFor(qm);
+        if (!pair) continue;
+        if (phase === 'curve' && BigInt(account.realSol.toString()) >= BigInt(pair.settleTarget)) {
+          const sig = await crankIx('settle_pair', mint, account, cfg, pair);
+          log.info(`settle_pair ${mint} ${sig}`);
+          results.push({ mint, action: 'settle_pair', sig });
+        } else if (phase === 'settled') {
+          const sig = await crankIx('engine_tick_pair', mint, account, cfg, pair);
+          if (sig) {
+            log.info(`engine_tick_pair ${mint} ${sig}`);
+            results.push({ mint, action: 'engine_tick_pair', sig });
+          }
+        }
+        continue;
+      }
       if (phase === 'curve' && BigInt(account.realSol.toString()) >= target) {
         const sig = await crankIx('settle', mint, account, cfg);
         log.info(`settle ${mint} ${sig}`);

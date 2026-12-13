@@ -6,6 +6,7 @@ import { withRpc } from './rpc.js';
 import { runtime } from './bootstrap.js';
 import { getProgram, pdas, plain } from './program.js';
 import { solUsdChecked } from './price.js';
+import { listPairs } from './pairs.js';
 
 export const TOKEN_DECIMALS = 6;
 export const TOKEN_SUPPLY = 1_000_000_000;
@@ -31,12 +32,30 @@ export function linkify(doc) {
   return out;
 }
 
-// SOL per whole token from virtual reserves (lamports, base units).
-export function reservePrice(virtualSol, virtualToken) {
+// Quote per whole token from virtual reserves (base units). SOL coins count lamports (9 decimals),
+// pair coins count base units of their quote token.
+export function reservePrice(virtualSol, virtualToken, quoteDecimals = 9) {
   const vs = Number(virtualSol ?? 0);
   const vt = Number(virtualToken ?? 0);
   if (!vs || !vt) return null;
-  return (vs / LAMPORTS) / (vt / UNIT);
+  return (vs / 10 ** quoteDecimals) / (vt / UNIT);
+}
+
+const DEFAULT_KEY = PublicKey.default.toBase58();
+export const quoteMintOf = (state) => (state?.quoteMint && state.quoteMint !== DEFAULT_KEY ? state.quoteMint : null);
+
+// Pair list keyed by quote mint, for coins launched against a quote token.
+export async function pairMap() {
+  const rows = await listPairs({ all: true }).catch(() => []);
+  return Object.fromEntries(rows.map((p) => [p.quoteMint, p]));
+}
+
+// The quote a coin trades against: SOL, or its pair. { symbol, decimals, usd, mint?, icon? }
+export function quoteOf(state, pairs, solPrice) {
+  const qm = quoteMintOf(state);
+  if (!qm) return { symbol: 'SOL', decimals: 9, usd: solPrice ?? null };
+  const p = pairs?.[qm];
+  return { mint: qm, symbol: p?.symbol || 'TOKEN', decimals: Number(p?.decimals ?? 6), usd: p?.usd ?? null, icon: p?.icon || null, settleTarget: p?.settleTarget, initialVirtualQuote: p?.initialVirtualQuote };
 }
 
 // SOL/USD agreed by at least two public sources (src/price.js); the last good value covers a gap.
@@ -74,24 +93,28 @@ function loadImage(c) {
     .finally(() => setTimeout(() => imageLookups.delete(c.mint), 60_000));
 }
 
-export function coinView(c, usd, cfg) {
+export function coinView(c, usd, cfg, pairs) {
   loadImage(c);
-  const priceSol = reservePrice(c.state?.virtualSol, c.state?.virtualToken);
+  const q = quoteOf(c.state, pairs, usd);
+  const priceQ = reservePrice(c.state?.virtualSol, c.state?.virtualToken, q.decimals);
   const v = {
     mint: c.mint, mintLink: acct(c.mint).explorer,
     pool: c.pool, poolLink: c.pool ? acct(c.pool).explorer : undefined,
     name: c.name, symbol: c.symbol, uri: c.uri, image: c.image || undefined,
     createdAt: c.createdAt,
     state: c.state,
+    quote: { symbol: q.symbol, decimals: q.decimals, ...(q.mint ? { mint: q.mint, mintLink: acct(q.mint).explorer } : {}), ...(q.icon ? { icon: q.icon } : {}) },
   };
   if (c.state?.creator) v.creatorLink = acct(c.state.creator).explorer;
-  if (priceSol) {
-    v.priceSol = priceSol;
-    if (usd) { v.priceUsd = priceSol * usd; v.marketCapUsd = priceSol * usd * TOKEN_SUPPLY; }
+  if (priceQ) {
+    // priceSol is the price in the coin's own quote (SOL for SOL coins)
+    v.priceSol = priceQ;
+    if (q.usd) { v.priceUsd = priceQ * q.usd; v.marketCapUsd = priceQ * q.usd * TOKEN_SUPPLY; }
   }
   if (cfg && c.state) {
     v.settled = isSettled(c.state);
-    v.progress = v.settled ? 1 : Math.min(1, Number(c.state.realSol || 0) / Number(cfg.settleTargetLamports || 1));
+    const target = q.mint ? Number(q.settleTarget || 0) : Number(cfg.settleTargetLamports || 0);
+    v.progress = v.settled ? 1 : Math.min(1, Number(c.state.realSol || 0) / (target || 1));
   }
   for (const k of ['dammPool', 'raydiumPool', 'dammPosition']) {
     const a = c.state?.[k];
@@ -115,7 +138,7 @@ async function lastMoves(mints) {
 }
 
 // Recent trade prices per mint for sparklines and the 24h change.
-async function recentPrices(mints) {
+async function recentPrices(mints, decimalsOf = () => 9) {
   const since = new Date(Date.now() - 24 * 3600 * 1000);
   const rows = await db.trades.aggregate([
     { $match: { mint: { $in: mints } } },
@@ -128,9 +151,9 @@ async function recentPrices(mints) {
     { $sort: { blockTime: -1, eventIndex: -1 } },
     { $group: { _id: '$mint', vs: { $first: '$virtualSol' }, vt: { $first: '$virtualToken' } } },
   ]).toArray();
-  const base = Object.fromEntries(before.map((b) => [b._id, reservePrice(b.vs, b.vt)]));
+  const base = Object.fromEntries(before.map((b) => [b._id, reservePrice(b.vs, b.vt, decimalsOf(b._id))]));
   return Object.fromEntries(rows.map((r) => [r._id, {
-    spark: r.recent.reverse().map((p) => reservePrice(p.vs, p.vt)).filter(Boolean),
+    spark: r.recent.reverse().map((p) => reservePrice(p.vs, p.vt, decimalsOf(r._id))).filter(Boolean),
     base: base[r._id],
   }]));
 }
@@ -140,12 +163,17 @@ export async function listCoins({ limit = 50, offset = 0, sort } = {}) {
   const coins = await db.coins.find({ state: { $exists: true } }).sort(order).skip(offset).limit(limit).toArray();
   if (!coins.length) return [];
   const mints = coins.map((c) => c.mint);
-  const [usd, cfg, moves, prices] = await Promise.all([solUsd(), programConfig(), lastMoves(mints), recentPrices(mints)]);
-  const launchPrice = reservePrice(cfg.initialVirtualSol, cfg.initialVirtualToken);
+  const [usd, cfg, moves, pairs] = await Promise.all([solUsd(), programConfig(), lastMoves(mints), pairMap()]);
+  const byMint = Object.fromEntries(coins.map((c) => [c.mint, quoteOf(c.state, pairs, usd)]));
+  const prices = await recentPrices(mints, (m) => byMint[m]?.decimals ?? 9);
   return coins.map((c) => {
-    const v = coinView(c, usd, cfg);
+    const v = coinView(c, usd, cfg, pairs);
     const p = prices[c.mint];
     if (p?.spark.length) v.spark = p.spark;
+    const q = byMint[c.mint];
+    const launchPrice = q.mint
+      ? reservePrice(q.initialVirtualQuote, cfg.initialVirtualToken, q.decimals)
+      : reservePrice(cfg.initialVirtualSol, cfg.initialVirtualToken);
     const ref = p?.base ?? launchPrice;
     if (ref && v.priceSol) v.change24h = v.priceSol / ref - 1;
     if (moves[c.mint]) v.lastMove = linkify(moves[c.mint]);
@@ -156,10 +184,10 @@ export async function listCoins({ limit = 50, offset = 0, sort } = {}) {
 export async function getCoin(mint) {
   const c = await db.coins.findOne({ mint, state: { $exists: true } });
   if (!c) return null;
-  const [usd, cfg] = await Promise.all([solUsd(), programConfig()]);
+  const [usd, cfg, pairs] = await Promise.all([solUsd(), programConfig(), pairMap()]);
   const [trades, catches, releases, burns] = await Promise.all(['trades', 'catches', 'releases', 'burns'].map((n) => db[n].countDocuments({ mint })));
   const settle = await db.settles.findOne({ mint });
-  return { coin: coinView(c, usd, cfg), counts: { trades, catches, releases, burns }, settle: settle ? linkify(settle) : undefined };
+  return { coin: coinView(c, usd, cfg, pairs), counts: { trades, catches, releases, burns }, settle: settle ? linkify(settle) : undefined };
 }
 
 export async function listTrades(mint, limit = 100) {
@@ -191,11 +219,14 @@ function autoInterval(trades) {
 export async function getCandles(mint, intervalSec) {
   const trades = await db.trades.find({ mint }).sort({ blockTime: 1, eventIndex: 1 }).limit(5000).toArray();
   const step = (INTERVALS.includes(Number(intervalSec)) ? Number(intervalSec) : autoInterval(trades)) * 1000;
-  const cfg = await programConfig();
-  let prev = reservePrice(cfg.initialVirtualSol, cfg.initialVirtualToken);
+  const [cfg, coin, pairs] = await Promise.all([programConfig(), db.coins.findOne({ mint }, { projection: { state: 1 } }), pairMap()]);
+  const q = quoteOf(coin?.state, pairs, null);
+  let prev = q.mint
+    ? reservePrice(q.initialVirtualQuote, cfg.initialVirtualToken, q.decimals)
+    : reservePrice(cfg.initialVirtualSol, cfg.initialVirtualToken);
   const candles = [];
   for (const t of trades) {
-    const price = reservePrice(t.virtualSol, t.virtualToken);
+    const price = reservePrice(t.virtualSol, t.virtualToken, q.decimals);
     if (!price) continue;
     const bucket = Math.floor(new Date(t.blockTime).getTime() / step) * step;
     let c = candles[candles.length - 1];
@@ -206,7 +237,7 @@ export async function getCandles(mint, intervalSec) {
     c.h = Math.max(c.h, price);
     c.l = Math.min(c.l, price);
     c.c = price;
-    c.v += Number(t.solAmount || 0) / LAMPORTS;
+    c.v += Number(t.solAmount || 0) / 10 ** q.decimals;
     prev = price;
   }
   const kinds = { catches: 'absorption', releases: 'distribution', burns: 'burn' };
@@ -224,8 +255,9 @@ export async function getStats() {
   const [coins, trades, catches, releases, burns, settles, ticks] = await Promise.all(
     ['coins', 'trades', 'catches', 'releases', 'burns', 'settles', 'engine_ticks'].map((n) => db[n].estimatedDocumentCount()),
   );
+  const pairMints = (await db.coins.find({ 'state.quoteMint': { $exists: true, $ne: DEFAULT_KEY } }, { projection: { mint: 1 } }).toArray()).map((c) => c.mint);
   const [vol, burned, treasury] = await Promise.all([
-    db.trades.aggregate([{ $group: { _id: null, v: { $sum: { $toDecimal: { $ifNull: ['$solAmount', '0'] } } } } }]).toArray(),
+    db.trades.aggregate([{ $match: { mint: { $nin: pairMints } } }, { $group: { _id: null, v: { $sum: { $toDecimal: { $ifNull: ['$solAmount', '0'] } } } } }]).toArray(),
     db.burns.aggregate([{ $group: { _id: null, v: { $sum: { $toDecimal: { $ifNull: ['$tokensBurned', '0'] } } } } }]).toArray(),
     db.treasury_burns.aggregate([{ $group: { _id: null, sol: { $sum: '$solSpent' }, n: { $sum: 1 } } }]).toArray(),
   ]);

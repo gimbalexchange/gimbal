@@ -22,6 +22,7 @@ button.red{background:#E5202B;border-color:#E5202B;color:#fff}button:disabled{op
 <div class="card"><label>Fees</label><div class="btns" style="margin-top:0"><button data-a="fees" id="fchk">Check fees</button></div>
 <div class="row2" style="margin-top:16px"><div><label>Type CLAIM to claim all fees into the dev wallet</label><input id="cconfirm" autocomplete="off"></div><button data-a="claim" class="red" id="cgo">Claim</button></div></div>
 <div class="card"><label>Engine</label><div class="row2" style="margin-top:0"><div><label>SOL to send from the dev wallet to the engine</label><input id="famount" inputmode="decimal" autocomplete="off"></div><button data-a="fund-engine" class="red">Fund engine</button></div></div>
+<div class="card"><label>Pairs</label><div class="row2" style="margin-top:0"><div><label>Token mint to add as a pair</label><input id="pmint" autocomplete="off"></div><button data-a="add-pair" class="red">Add pair</button></div><div class="btns"><button data-a="pairs">List pairs</button></div></div>
 <div class="card"><label>Program</label><div class="btns" style="margin-top:0"><button data-a="verify">Verify program</button></div></div>
 <div class="card"><label>What happened</label><pre id="log"></pre></div>
 </div></div>
@@ -44,5 +45,5 @@ $('err').textContent='';$('in').classList.remove('hide');if(j.status)show(j.stat
 if(action!=='status'||j.error)$('log').textContent=(j.lines||[]).join('\\n')+(j.error?'\\n\\nSTOPPED: '+j.error:'');
 }).catch(function(e){document.querySelectorAll('button').forEach(function(y){y.disabled=false});$('log').textContent='request failed: '+e})}
 $('unlock').onclick=function(){pass=$('pass').value;call('status')};$('pass').onkeydown=function(e){if(e.key==='Enter')$('unlock').click()};
-document.querySelectorAll('[data-a]').forEach(function(b){b.onclick=function(){var a=b.dataset.a;call(a,a==='launch'?{confirm:$('confirm').value}:a==='claim'?{confirm:$('cconfirm').value}:a==='fund-engine'?{amount:$('famount').value}:{}).then(function(){if(a==='launch')$('confirm').value='';if(a==='claim')$('cconfirm').value='';})}});
+document.querySelectorAll('[data-a]').forEach(function(b){b.onclick=function(){var a=b.dataset.a;call(a,a==='launch'?{confirm:$('confirm').value}:a==='claim'?{confirm:$('cconfirm').value}:a==='fund-engine'?{amount:$('famount').value}:a==='add-pair'?{mint:$('pmint').value}:{}).then(function(){if(a==='launch')$('confirm').value='';if(a==='claim')$('cconfirm').value='';})}});
 </script></body></html>`;

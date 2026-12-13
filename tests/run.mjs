@@ -55,7 +55,7 @@ let code = 1;
 try {
   await waitRpc();
   code = await new Promise((resolve) => {
-    const t = spawn(process.execPath, ['--test', '--test-reporter=spec', path.join(here, 'living_pool.test.mjs')], {
+    const t = spawn(process.execPath, ['--test', '--test-reporter=spec', path.join(here, process.argv[2] || 'living_pool.test.mjs')], {
       stdio: 'inherit',
       env: { ...process.env, PROGRAM_ID: programKey },
     });

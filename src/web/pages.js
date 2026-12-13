@@ -5,6 +5,7 @@ import { log } from '../log.js';
 import { listCoins, getCoin, listTrades, listEngineMoves, getStats } from '../market.js';
 import { platformToken, getPlatform } from '../token.js';
 import { dashboardPage } from './views/dashboard.js';
+import { listPairs, tokenInfo } from '../pairs.js';
 import { landingPage } from './views/landing.js';
 import { boardPage, coinPage, launchPage, notFoundPage } from './views/app.js';
 import { docsPage } from './views/docs.js';
@@ -45,7 +46,9 @@ export function pagesRouter() {
 
   router.get('/app/launch', render(async (req, res) => {
     if (!runtime.configReady) return res.redirect('/app');
-    return launchPage({ site: siteInfo() });
+    const pairs = runtime.configReady ? await listPairs().catch(() => []) : [];
+    const solIcon = pairs.length ? (await tokenInfo('So11111111111111111111111111111111111111112').catch(() => null))?.icon : null;
+    return launchPage({ site: siteInfo(), pairs, solIcon });
   }));
 
   router.get('/app/:mint', render(async (req, res) => {

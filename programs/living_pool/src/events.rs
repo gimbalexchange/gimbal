@@ -108,3 +108,9 @@ pub struct FeesClaimed {
     pub amount: u64,
     pub slot: u64,
 }
+
+#[event]
+pub struct PairCoinCreated {
+    pub mint: Pubkey,
+    pub quote_mint: Pubkey,
+}

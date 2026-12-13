@@ -6,11 +6,11 @@ const AXIS_W = 64;
 const LANE_H = 16;
 
 // With mcapPerSol set, prices are drawn as USD market cap; otherwise as SOL per token.
-export function drawChart(canvas, { candles: raw = [], markers = [], interval = 60 } = {}, mcapPerSol = 0) {
+export function drawChart(canvas, { candles: raw = [], markers = [], interval = 60 } = {}, mcapPerSol = 0, quoteSymbol = 'SOL') {
   const scale = mcapPerSol || 1;
   const candles = raw.map((c) => ({ ...c, o: c.o * scale, h: c.h * scale, l: c.l * scale, c: c.c * scale }));
   const label = mcapPerSol ? usd : decimal;
-  const unit = mcapPerSol ? 'MC' : 'SOL';
+  const unit = mcapPerSol ? 'MC' : quoteSymbol;
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
   const dpr = devicePixelRatio || 1;

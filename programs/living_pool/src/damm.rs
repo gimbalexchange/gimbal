@@ -114,6 +114,19 @@ pub fn initialize_pool(
     sqrt_price: u128,
     signers: &[&[&[u8]]],
 ) -> Result<()> {
+    initialize_pool_with(a, liquidity, sqrt_price, signers, &[])
+}
+
+/// initialize_pool with extra accounts after the fixed ones: DAMM reads them as the token
+/// badges of mint A and mint B, needed for Token-2022 mints with extensions it does not
+/// accept on its own.
+pub fn initialize_pool_with<'a, 'info>(
+    a: InitializePoolAccounts<'a, 'info>,
+    liquidity: u128,
+    sqrt_price: u128,
+    signers: &[&[&[u8]]],
+    extra: &[AccountInfo<'info>],
+) -> Result<()> {
     let mut data = IX_INITIALIZE_POOL.to_vec();
     data.extend_from_slice(&liquidity.to_le_bytes());
     data.extend_from_slice(&sqrt_price.to_le_bytes());
@@ -140,10 +153,10 @@ pub fn initialize_pool(
         AccountMeta::new_readonly(*a.event_authority.key, false),
         AccountMeta::new_readonly(*a.program.key, false),
     ];
+    let mut metas = metas;
+    metas.extend(extra.iter().map(|x| AccountMeta::new_readonly(*x.key, false)));
     let ix = Instruction { program_id: DAMM_PROGRAM_ID, accounts: metas, data };
-    invoke_signed(
-        &ix,
-        &[
+    let mut infos = vec![
             a.creator.clone(),
             a.position_nft_mint.clone(),
             a.position_nft_account.clone(),
@@ -164,9 +177,9 @@ pub fn initialize_pool(
             a.system_program.clone(),
             a.event_authority.clone(),
             a.program.clone(),
-        ],
-        signers,
-    )?;
+    ];
+    infos.extend(extra.iter().cloned());
+    invoke_signed(&ix, &infos, signers)?;
     Ok(())
 }
 

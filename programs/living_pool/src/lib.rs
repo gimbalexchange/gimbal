@@ -14,11 +14,13 @@ pub mod damm;
 pub mod errors;
 pub mod events;
 pub mod math;
+pub mod pair;
 pub mod raydium;
 pub mod state;
 
 use damm::*;
 use errors::LpError;
+use pair::*;
 use events::*;
 use math::*;
 use state::*;
@@ -218,6 +220,7 @@ pub mod living_pool {
     }
 
     pub fn buy(ctx: Context<Trade>, sol_in: u64, min_tokens_out: u64) -> Result<()> {
+        require_keys_eq!(ctx.accounts.pool.quote_mint, Pubkey::default(), LpError::WrongPair);
         let mut ctx = ctx;
         let cfg = &ctx.accounts.config;
         require!(!cfg.paused, LpError::Paused);
@@ -294,6 +297,7 @@ pub mod living_pool {
     }
 
     pub fn sell(ctx: Context<Trade>, tokens_in: u64, min_sol_out: u64) -> Result<()> {
+        require_keys_eq!(ctx.accounts.pool.quote_mint, Pubkey::default(), LpError::WrongPair);
         let mut ctx = ctx;
         let cfg = &ctx.accounts.config;
         require!(!cfg.paused, LpError::Paused);
@@ -363,6 +367,7 @@ pub mod living_pool {
     }
 
     pub fn claim_creator_fees(ctx: Context<ClaimCreatorFees>) -> Result<()> {
+        require_keys_eq!(ctx.accounts.pool.quote_mint, Pubkey::default(), LpError::WrongPair);
         let amount = ctx.accounts.pool.creator_fees_accrued;
         require!(amount > 0, LpError::NothingToClaim);
         ctx.accounts.pool.creator_fees_accrued = 0;
@@ -384,6 +389,7 @@ pub mod living_pool {
     }
 
     pub fn claim_protocol_fees(ctx: Context<ClaimProtocolFees>) -> Result<()> {
+        require_keys_eq!(ctx.accounts.pool.quote_mint, Pubkey::default(), LpError::WrongPair);
         let amount = ctx.accounts.pool.protocol_fees_accrued;
         require!(amount > 0, LpError::NothingToClaim);
         ctx.accounts.pool.protocol_fees_accrued = 0;
@@ -405,14 +411,55 @@ pub mod living_pool {
     }
 
     pub fn settle(ctx: Context<Settle>) -> Result<()> {
+        require_keys_eq!(ctx.accounts.pool.quote_mint, Pubkey::default(), LpError::WrongPair);
         settle_impl(ctx)
     }
 
     pub fn settle_raydium<'info>(ctx: Context<'_, '_, 'info, 'info, SettleRaydium<'info>>) -> Result<()> {
+        require_keys_eq!(ctx.accounts.pool.quote_mint, Pubkey::default(), LpError::WrongPair);
         raydium::settle_raydium_impl(ctx)
     }
 
+    // ---------------------------------------------------------------- custom pairs
+
+    pub fn add_pair(ctx: Context<AddPair>, args: PairArgs) -> Result<()> {
+        add_pair_impl(ctx, args)
+    }
+
+    pub fn update_pair(ctx: Context<UpdatePair>, args: PairArgs) -> Result<()> {
+        update_pair_impl(ctx, args)
+    }
+
+    pub fn create_coin_pair(ctx: Context<CreateCoinPair>, name: String, symbol: String, uri: String) -> Result<()> {
+        create_coin_pair_impl(ctx, name, symbol, uri)
+    }
+
+    pub fn buy_pair(ctx: Context<TradePair>, quote_in: u64, min_tokens_out: u64) -> Result<()> {
+        buy_pair_impl(ctx, quote_in, min_tokens_out)
+    }
+
+    pub fn sell_pair(ctx: Context<TradePair>, tokens_in: u64, min_quote_out: u64) -> Result<()> {
+        sell_pair_impl(ctx, tokens_in, min_quote_out)
+    }
+
+    pub fn claim_creator_fees_pair(ctx: Context<ClaimFeesPair>) -> Result<()> {
+        claim_creator_fees_pair_impl(ctx)
+    }
+
+    pub fn claim_protocol_fees_pair(ctx: Context<ClaimFeesPair>) -> Result<()> {
+        claim_protocol_fees_pair_impl(ctx)
+    }
+
+    pub fn settle_pair<'info>(ctx: Context<'_, '_, 'info, 'info, SettlePair<'info>>) -> Result<()> {
+        settle_pair_impl(ctx)
+    }
+
+    pub fn engine_tick_pair(ctx: Context<EngineTickPair>) -> Result<()> {
+        engine_tick_pair_impl(ctx)
+    }
+
     pub fn engine_tick<'info>(ctx: Context<'_, '_, 'info, 'info, EngineTickCtx<'info>>) -> Result<()> {
+        require_keys_eq!(ctx.accounts.pool.quote_mint, Pubkey::default(), LpError::WrongPair);
         engine_tick_impl(ctx)
     }
 }

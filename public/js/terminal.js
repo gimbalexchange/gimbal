@@ -1,11 +1,13 @@
 // Coin terminal: chart, engine feed, trades and the buy/sell box.
-import { esc, sol, tokens, usd, price, tradeRow, moveRow } from './format.js';
+import { esc, qty, tokens, usd, price, tradeRow, moveRow } from './format.js';
 import { drawChart } from './chart.js';
 import { connect, address, onChange, signAndSend, postJson } from './wallet.js';
 import { toast } from './common.js';
 
 const root = document.querySelector('.terminal');
 const coin = JSON.parse(root.dataset.coin);
+const Q = coin.quote || { symbol: 'SOL', decimals: 9 };
+const sol = (u) => qty(u, Q);
 const canvas = document.getElementById('chart');
 const REFRESH_MS = 8000;
 let chartData = null;
@@ -22,9 +24,9 @@ const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(
 
 async function loadChart() {
   const data = await getJson(`/api/coins/${coin.mint}/candles`);
-  if (data) { chartData = data; drawChart(canvas, chartData, coin.mcapPerSol); }
+  if (data) { chartData = data; drawChart(canvas, chartData, coin.mcapPerSol, Q.symbol); }
 }
-new ResizeObserver(() => chartData && drawChart(canvas, chartData, coin.mcapPerSol)).observe(canvas);
+new ResizeObserver(() => chartData && drawChart(canvas, chartData, coin.mcapPerSol, Q.symbol)).observe(canvas);
 
 async function refresh() {
   const [info, trades, engine] = await Promise.all([
@@ -32,13 +34,14 @@ async function refresh() {
     getJson(`/api/coins/${coin.mint}/trades?limit=30`),
     getJson(`/api/coins/${coin.mint}/engine?limit=30`),
   ]);
-  if (trades?.trades.length) document.getElementById('trades').innerHTML = trades.trades.map((t) => tradeRow(t, coin.symbol)).join('');
-  if (engine?.moves.length) document.getElementById('feed').innerHTML = engine.moves.map((m) => moveRow(m, coin.symbol)).join('');
+  if (trades?.trades.length) document.getElementById('trades').innerHTML = trades.trades.map((t) => tradeRow(t, coin.symbol, Q)).join('');
+  if (engine?.moves.length) document.getElementById('feed').innerHTML = engine.moves.map((m) => moveRow(m, coin.symbol, Q)).join('');
   if (info?.coin) {
     const c = info.coin;
     const stats = [
-      ['Price', c.priceUsd ? price(c.priceUsd, '$') : price(c.priceSol, 'SOL')],
+      ['Price', c.priceUsd ? price(c.priceUsd, '$') : price(c.priceSol, Q.symbol)],
       ['Market cap', c.marketCapUsd ? usd(c.marketCapUsd) : ''],
+      ['Pair', Q.symbol !== 'SOL' ? `${coin.symbol} / ${Q.symbol}` : ''],
       ['Graduation', c.settled ? 'Graduated' : `${Math.round((c.progress ?? 0) * 100)}%`],
       ['Absorptions', info.counts.catches ? String(info.counts.catches) : ''],
       ['Burns', info.counts.burns ? String(info.counts.burns) : ''],
@@ -67,17 +70,17 @@ if (form) {
   let quoteTimer;
 
   const label = () => (address() ? `${side === 'buy' ? 'Buy' : 'Sell'} $${coin.symbol}` : 'Connect wallet');
-  const decimals = () => (side === 'buy' ? 9 : 6);
+  const decimals = () => (side === 'buy' ? Q.decimals : 6);
 
   async function loadBalance() {
-    balance = address() ? await getJson(`/api/wallet/${address()}?mint=${coin.mint}`) : null;
+    balance = address() ? await getJson(`/api/wallet/${address()}?mint=${coin.mint}${Q.mint ? `&quote=${Q.mint}` : ''}`) : null;
     paintHint();
   }
 
   function paintHint(quote) {
     const parts = [];
     if (balance) {
-      const have = side === 'buy' ? sol(balance.lamports) : `${tokens(balance.tokens)} ${coin.symbol}`;
+      const have = side === 'buy' ? sol(Q.mint ? balance.quote : balance.lamports) : `${tokens(balance.tokens)} ${coin.symbol}`;
       parts.push(`<span>Balance ${esc(have)}</span>`);
       if (side === 'sell' && Number(balance.tokens) > 0) parts.push('<button type="button" class="max">Max</button>');
     }
@@ -98,7 +101,7 @@ if (form) {
   function setSide(s) {
     side = s;
     tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.side === s));
-    unit.textContent = s === 'buy' ? 'SOL' : coin.symbol;
+    unit.textContent = s === 'buy' ? Q.symbol : coin.symbol;
     amount.value = '';
     go.textContent = label();
     paintHint();

@@ -7,6 +7,7 @@ pub const ENGINE_TOKEN_SEED: &[u8] = b"engine_token";
 pub const ENGINE_WSOL_SEED: &[u8] = b"engine_wsol";
 pub const UNWRAP_SEED: &[u8] = b"unwrap";
 pub const POSITION_NFT_SEED: &[u8] = b"position_nft";
+pub const PAIR_SEED: &[u8] = b"pair";
 
 pub const TOKEN_DECIMALS: u8 = 6;
 pub const TOTAL_SUPPLY: u64 = 1_000_000_000 * 1_000_000;
@@ -132,5 +133,33 @@ pub struct Pool {
     pub bump: u8,
     pub sol_vault_bump: u8,
     pub engine_token_bump: u8,
+    /// quote token of a custom pair pool; default (all zero) means the pool trades against native SOL.
+    /// For pair pools every *_sol field above is counted in raw units of this quote token.
+    pub quote_mint: Pubkey,
+    /// token program of the quote mint (Token or Token-2022)
+    pub quote_program: Pubkey,
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, InitSpace)]
+pub struct PairArgs {
+    pub initial_virtual_quote: u64,
+    pub settle_target: u64,
+    pub burn_min: u64,
+    pub enabled: bool,
+}
+
+/// A quote token coins can launch against, with the curve numbers for it.
+#[account]
+#[derive(InitSpace)]
+pub struct PairConfig {
+    pub quote_mint: Pubkey,
+    pub quote_program: Pubkey,
+    pub decimals: u8,
+    pub initial_virtual_quote: u64,
+    pub settle_target: u64,
+    pub burn_min: u64,
+    pub enabled: bool,
+    pub coins_created: u64,
+    pub bump: u8,
     pub reserved: [u8; 64],
 }
