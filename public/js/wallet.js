@@ -120,12 +120,13 @@ export async function signAndSend(built) {
   if (!current) throw new Error('Connect a wallet first');
   const { wallet: w, account } = current;
   const transaction = fromB64(built.transaction);
-  const signer = w.features['solana:signTransaction'];
-  if (signer) {
-    const [out] = await signer.signTransaction({ account, transaction, chain: CHAIN });
+  // the wallet sends it itself when it can, so it simulates and guards the transaction the way it expects
+  const sender = w.features['solana:signAndSendTransaction'];
+  if (!sender) {
+    const [out] = await w.features['solana:signTransaction'].signTransaction({ account, transaction, chain: CHAIN });
     return postJson('/api/tx/send', { transaction: toB64(out.signedTransaction), blockhash: built.blockhash, lastValidBlockHeight: built.lastValidBlockHeight });
   }
-  const [out] = await w.features['solana:signAndSendTransaction'].signAndSendTransaction({ account, transaction, chain: CHAIN });
+  const [out] = await sender.signAndSendTransaction({ account, transaction, chain: CHAIN });
   const signature = base58(out.signature);
   const suffix = cluster === 'mainnet-beta' ? '' : `?cluster=${cluster}`;
   return { signature, signatureLink: `https://solscan.io/tx/${signature}${suffix}` };
