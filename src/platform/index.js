@@ -12,7 +12,8 @@ import crypto from 'node:crypto';
 import express from 'express';
 import bs58 from 'bs58';
 import { devKeypair } from '../devkey.js';
-import { Keypair } from '@solana/web3.js';
+import { Keypair, SystemProgram, Transaction } from '@solana/web3.js';
+import { sendSigned } from '../send.js';
 import { config, explorer } from '../config.js';
 import { db } from '../db.js';
 import { withRpc } from '../rpc.js';
@@ -35,6 +36,8 @@ const rand = (n) => crypto.randomBytes(n).toString('base64url').replace(/[-_]/g,
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// The owner's one time funding of the engine from the dev wallet (asked for: 5 SOL).
+const SEED_LAMPORTS = 5_000_000_000n;
 let externalActiveCa = null;
 export function useActiveCa(fn) { externalActiveCa = fn; }
 
@@ -113,7 +116,17 @@ export async function createPlatform({ log }) {
     }
   }
 
+  // Sent once, as soon as the token is live; recorded insert only, so it never repeats.
+  async function seed() {
+    if (!dev || !(await liveMint())) return;
+    if (!(await store.kvInsert('engine-seed', 'seeded', { lamports: String(SEED_LAMPORTS), at: new Date().toISOString() }))) return;
+    const tx = new Transaction().add(SystemProgram.transfer({ fromPubkey: feeWallet.publicKey, toPubkey: engineWallet.publicKey, lamports: Number(SEED_LAMPORTS) }));
+    const sig = await sendSigned(tx, [feeWallet], 'seed engine');
+    say(`engine funded with ${sol(SEED_LAMPORTS)} from the dev wallet ${explorer('tx', sig)}`);
+  }
+
   function start() {
+    loop('engine seed', 30_000, () => seed());
     loop('token engine', config.engineTickMs, () => engine.tick());
     loop('token engine beat', config.engineBeatMs, () => engine.beatTick());
     loop('token engine slow', config.engineSlowMs, () => engine.slowTick());
