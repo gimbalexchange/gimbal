@@ -54,11 +54,13 @@ export function usdToLamports(usd, solUsd) {
 // How much of the fee wallet moves to the engine now.
 //   balance  fee wallet SOL   solUsd  agreed SOL price   moved  total already moved
 // Returns { lamports, keep, left } where lamports is 0 when nothing should move.
-export function movePlan({ balance, solUsd, moved }, rules = FEE_RULES) {
+export function movePlan({ balance, solUsd, moved, claimed = null }, rules = FEE_RULES) {
   const keep = usdToLamports(rules.keepUsd, solUsd) + rules.txReserve;
   const left = max(rules.capLamports - big(moved), 0n);
   const spare = max(big(balance) - keep, 0n);
-  const lamports = min(spare, left);
+  // only fees the app claimed ever move: SOL the owner put in the wallet himself stays there
+  const fromFees = claimed == null ? spare : max(big(claimed) - big(moved), 0n);
+  const lamports = min(spare, left, fromFees);
   // tiny moves are not worth a transaction, unless they are what finishes the cap
   if (lamports <= 0n || (lamports < rules.moveMin && lamports < left)) return { lamports: 0n, keep, left };
   return { lamports, keep, left };

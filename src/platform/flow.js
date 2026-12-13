@@ -110,7 +110,7 @@ export function createFlow({ store, feeWallet, engineWallet, mint, engine = null
     const p = await price();
     if (!p) { say('no agreed SOL price this pass, nothing moves'); return { claimed: r.claimed.length, moved: s.moved }; }
     const balance = await ops.balance(feeWallet.publicKey);
-    const plan = movePlan({ balance, solUsd: p.usd, moved: s.moved }, rules);
+    const plan = movePlan({ balance, solUsd: p.usd, moved: s.moved, claimed: s.claimed || 0n }, rules);
     let sent = 0n;
     if (plan.lamports > 0n) {
       const move = () => transfer(s, 'move', plan.lamports);

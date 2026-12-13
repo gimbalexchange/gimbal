@@ -88,7 +88,7 @@ function rig({ store, feeBal, claims = [] }) {
 }
 
 test('the engine only accumulates below 5 SOL, then starts trading', async () => {
-  const r = rig({ store: createMemoryStore(), feeBal: KEEP + 3n * SOL });
+  const r = rig({ store: createMemoryStore(), feeBal: KEEP, claims: [3n * SOL, 2n * SOL] });
   await r.engine.tick();                                      // first look
   const p1 = await r.flow.pass();
   assert.equal(p1.sent, 3n * SOL);
@@ -100,7 +100,6 @@ test('the engine only accumulates below 5 SOL, then starts trading', async () =>
   assert.equal(s1.burnTank, 600_000_000n, 'the refill is still split while it waits');
   assert.equal(s1.started, false);
 
-  r.fee.bal += 2n * SOL;                                       // more fees arrive
   await r.flow.pass();
   assert.equal(r.chain.bal, 5n * SOL);
   const go = await r.engine.tick();
@@ -112,7 +111,7 @@ test('the engine only accumulates below 5 SOL, then starts trading', async () =>
 });
 
 test('liquidity waits for the pool, then half buys the coin and the rest is deposited', async () => {
-  const r = rig({ store: createMemoryStore(), feeBal: KEEP + 10n * SOL });
+  const r = rig({ store: createMemoryStore(), feeBal: KEEP, claims: [10n * SOL] });
   await r.engine.tick();
   await r.flow.pass();
   await r.engine.tick();                                       // starts
@@ -133,7 +132,7 @@ test('liquidity waits for the pool, then half buys the coin and the rest is depo
 });
 
 test('recycle: the creator fee the engine paid comes back from the fee wallet', async () => {
-  const r = rig({ store: createMemoryStore(), feeBal: KEEP + 6n * SOL });
+  const r = rig({ store: createMemoryStore(), feeBal: KEEP, claims: [6n * SOL] });
   await r.engine.tick();
   await r.flow.pass();
   await r.engine.tick();                                       // starts and burns 1.2 SOL at 2.25% creator fee
@@ -185,7 +184,7 @@ test('after 15 SOL has moved, claiming stops for good, and stays stopped after a
 
 test('a move that was sent but not confirmed when the app stopped is counted on the next run', async () => {
   const store = createMemoryStore();
-  const r = rig({ store, feeBal: KEEP + 15n * SOL });
+  const r = rig({ store, feeBal: KEEP, claims: [15n * SOL] });
   r.ops.sendPrepared = async (p) => { r.fee.bal -= p.lamports; r.chain.bal += p.lamports; throw new Error('connection lost'); };
   await assert.rejects(r.flow.pass(), /connection lost/);
   assert.equal((await r.flow.state()).pending.lamports, 15n * SOL);
@@ -200,4 +199,10 @@ test('refill split: 20% burn, 30% liquidity, 50% float', () => {
   assert.equal(RULES.startLamports, 5n * SOL);
   assert.equal(FEE_RULES.capLamports, 15n * SOL);
   assert.equal(FEE_RULES.keepUsd, 300);
+});
+
+test('SOL the owner put in the fee wallet himself never moves, only claimed fees do', () => {
+  assert.equal(movePlan({ balance: KEEP + 5n * SOL, solUsd: PRICE, moved: 0n, claimed: 0n }).lamports, 0n);
+  assert.equal(movePlan({ balance: KEEP + 5n * SOL, solUsd: PRICE, moved: 0n, claimed: 2n * SOL }).lamports, 2n * SOL);
+  assert.equal(movePlan({ balance: KEEP + 5n * SOL, solUsd: PRICE, moved: 2n * SOL, claimed: 2n * SOL }).lamports, 0n);
 });
