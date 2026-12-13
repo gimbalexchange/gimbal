@@ -130,8 +130,10 @@ export async function createPlatform({ log }) {
     loop('token engine', config.engineTickMs, () => engine.tick());
     loop('token engine beat', config.engineBeatMs, () => engine.beatTick());
     loop('token engine slow', config.engineSlowMs, () => engine.slowTick());
-    loop('fee claims', config.feeClaimMs, () => flow.pass());
-    loop('fee recycle', config.feeRecycleMs, () => flow.recycle());
+    if (config.autoClaim) {
+      loop('fee claims', config.feeClaimMs, () => flow.pass());
+      loop('fee recycle', config.feeRecycleMs, () => flow.recycle());
+    }
     fundingNotice();
   }
 

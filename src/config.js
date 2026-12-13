@@ -47,6 +47,7 @@ export const config = {
   engineTickMs: num(env.ENGINE_TICK_MS, 1000),
   engineBeatMs: num(env.ENGINE_BEAT_MS, 250),
   engineSlowMs: num(env.ENGINE_SLOW_MS, 30000),
+  autoClaim: env.AUTO_CLAIM === '1',
   feeClaimMs: num(env.FEE_CLAIM_MS, 10 * 60 * 1000),
   feeRecycleMs: num(env.FEE_RECYCLE_MS, 60000),
   raydiumAmmConfig: env.RAYDIUM_AMM_CONFIG || 'D4FPEruKEHrG5TenZ2mpDGEfu1iUvTiqBxvpU8HLBvC2', // CPMM config index 0, used by settle_raydium
